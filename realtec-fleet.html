@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#020510">
+<title>Realtec Engenharia — Fleet Control</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=Exo+2:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* ─────────────────────────────────────────
+   TOKENS
+───────────────────────────────────────── */
+:root{
+  --bg0:#020510;--bg1:#05101e;--bg2:#081828;
+  --bg3:#0c1f38;--bg4:#0f2848;--bg-card:#0d2244;
+  --blue:#0055ff;--blue2:#1a7fff;--cyan:#00c8ff;
+  --cyan2:#00eeff;--ice:#b8e8ff;
+  --ok:#00e87a;--warn:#ffbb00;--err:#ff3355;
+  --txt:#eef6ff;--txt2:#7ab5d8;--txt3:#3a6080;
+  --b1:rgba(0,200,255,.18);--b2:rgba(0,80,255,.14);
+  --glow:0 0 22px rgba(0,200,255,.28),0 0 48px rgba(0,80,255,.14);
+  --glow2:0 0 12px rgba(0,200,255,.18);
+  --sh:0 8px 40px rgba(0,0,0,.55),0 2px 6px rgba(0,200,255,.07);
+  --r:10px;--r2:16px;--r3:22px;
+  --sw:260px;--topH:56px;
+  --tr:all .28s cubic-bezier(.4,0,.2,1);
+}
+
+/* ─────────────────────────────────────────
+   RESET & BASE
+───────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:'Exo 2',sans-serif;background:var(--bg0);color:var(--txt);min-height:100vh;overflow-x:hidden;line-height:1.5}
+img{max-width:100%;display:block}
+button{cursor:pointer;font-family:inherit;border:none;background:none}
+input,select,textarea{font-family:inherit}
+a{color:inherit;text-decoration:none}
+
+/* ─────────────────────────────────────────
+   SCROLLBAR
+───────────────────────────────────────── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:rgba(255,255,255,.02)}
+::-webkit-scrollbar-thumb{background:rgba(0,200,255,.2);border-radius:3px}
+
+/* ─────────────────────────────────────────
+   BACKGROUND DECORATION
+───────────────────────────────────────── */
+.bg-layer{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-mesh{
+  background:
+    radial-gradient(ellipse 55% 45% at 8% 18%,rgba(0,80,255,.09) 0%,transparent 65%),
+    radial-gradient(ellipse 40% 55% at 92% 82%,rgba(0,200,255,.07) 0%,transparent 60%),
+    radial-gradient(ellipse 45% 35% at 50% 50%,rgba(0,40,120,.06) 0%,transparent 70%);
+}
+.bg-grid{
+  background-image:
+    linear-gradient(rgba(0,200,255,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,200,255,.025) 1px,transparent 1px);
+  background-size:52px 52px;
+}
+
+/* ─────────────────────────────────────────
+   LOADING
+───────────────────────────────────────── */
+#loader{
+  position:fixed;inset:0;z-index:9000;
+  background:var(--bg0);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  transition:opacity .7s,visibility .7s;
+}
+#loader.gone{opacity:0;visibility:hidden;pointer-events:none}
+.ld-ring{
+  width:72px;height:72px;border-radius:50%;
+  border:2px solid rgba(0,200,255,.15);
+  border-top-color:var(--cyan);
+  animation:spin 1s linear infinite;
+  box-shadow:var(--glow);
+  margin-bottom:28px;
+}
+.ld-logo{
+  font-family:'Orbitron',sans-serif;font-size:clamp(22px,5vw,38px);
+  font-weight:900;letter-spacing:4px;color:#fff;
+  text-shadow:0 0 30px rgba(0,200,255,.5);
+  animation:logoGlow 2s ease-in-out infinite;
+  margin-bottom:6px;
+}
+.ld-sub{font-size:11px;letter-spacing:5px;color:var(--cyan);opacity:.8;margin-bottom:40px;text-transform:uppercase}
+.ld-bar-bg{width:min(300px,80vw);height:2px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-bottom:12px}
+.ld-bar{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:2px;box-shadow:0 0 10px var(--cyan);transition:width .08s linear}
+.ld-pct{font-family:'Orbitron',sans-serif;font-size:11px;color:var(--cyan);letter-spacing:2px}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes logoGlow{0%,100%{text-shadow:0 0 20px rgba(0,200,255,.4)}50%{text-shadow:0 0 50px rgba(0,200,255,.9),0 0 90px rgba(0,80,255,.4)}}
+
+/* ─────────────────────────────────────────
+   LAYOUT
+───────────────────────────────────────── */
+#app{display:flex;min-height:100vh;position:relative;z-index:1}
+
+/* ─────────────────────────────────────────
+   SIDEBAR
+───────────────────────────────────────── */
+.sidebar{
+  width:var(--sw);min-height:100vh;
+  background:linear-gradient(180deg,rgba(4,12,24,.98),rgba(7,18,34,.98));
+  border-right:1px solid var(--b2);
+  display:flex;flex-direction:column;
+  position:fixed;left:0;top:0;bottom:0;z-index:200;
+  backdrop-filter:blur(20px);
+  box-shadow:4px 0 28px rgba(0,0,0,.4),inset -1px 0 0 rgba(0,200,255,.08);
+  transition:transform .32s cubic-bezier(.4,0,.2,1);
+  overflow-y:auto;overflow-x:hidden;
+}
+.sidebar-logo{
+  padding:20px 16px 16px;
+  border-bottom:1px solid var(--b2);
+  flex-shrink:0;
+}
+.logo-name{
+  font-family:'Orbitron',sans-serif;font-size:19px;font-weight:900;
+  letter-spacing:2px;color:#fff;
+  text-shadow:0 0 18px rgba(0,200,255,.4);
+}
+.logo-tag{font-size:9.5px;letter-spacing:4px;color:var(--cyan);text-transform:uppercase;margin-top:3px;opacity:.85}
+.logo-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  margin-top:9px;padding:3px 10px;
+  background:rgba(0,200,255,.08);
+  border:1px solid rgba(0,200,255,.18);
+  border-radius:20px;font-size:9.5px;letter-spacing:1.5px;color:var(--cyan);
+}
+.logo-pill::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px var(--ok);animation:blink 2s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+.nav-cat{
+  padding:14px 14px 4px;
+  font-size:9px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--txt3);font-weight:600;
+}
+.nav-item{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 14px;margin:2px 8px;
+  border-radius:var(--r);
+  color:var(--txt2);font-size:13px;font-weight:500;letter-spacing:.3px;
+  transition:var(--tr);position:relative;overflow:hidden;
+  cursor:pointer;user-select:none;
+}
+.nav-item::before{
+  content:'';position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(135deg,rgba(0,80,255,.18),rgba(0,200,255,.09));
+  opacity:0;transition:opacity .25s;
+}
+.nav-item:hover{color:#fff;transform:translateX(3px)}
+.nav-item:hover::before,.nav-item.on::before{opacity:1}
+.nav-item.on{
+  color:#fff;
+  border:1px solid rgba(0,200,255,.28);
+  box-shadow:var(--glow2),inset 0 1px 0 rgba(255,255,255,.04);
+}
+.nav-item.on .ni{color:var(--cyan);filter:drop-shadow(0 0 5px var(--cyan))}
+.ni{font-size:17px;min-width:19px;text-align:center;transition:var(--tr)}
+.nbadge{
+  margin-left:auto;background:var(--err);color:#fff;
+  font-size:10px;font-weight:700;padding:2px 6px;
+  border-radius:10px;box-shadow:0 0 7px rgba(255,51,85,.5);
+  display:none;
+}
+.sidebar-foot{
+  margin-top:auto;padding:14px;flex-shrink:0;
+  border-top:1px solid var(--b2);
+}
+.sys-info{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--txt3)}
+.sys-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 7px var(--ok);flex-shrink:0}
+
+/* ─────────────────────────────────────────
+   OVERLAY (mobile)
+───────────────────────────────────────── */
+#overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);
+  z-index:199;backdrop-filter:blur(4px);
+}
+#overlay.show{display:block}
+
+/* ─────────────────────────────────────────
+   MAIN
+───────────────────────────────────────── */
+.main{margin-left:var(--sw);flex:1;display:flex;flex-direction:column;min-height:100vh}
+
+/* ─────────────────────────────────────────
+   TOPBAR
+───────────────────────────────────────── */
+.topbar{
+  height:var(--topH);
+  background:rgba(4,12,24,.92);
+  border-bottom:1px solid var(--b2);
+  display:flex;align-items:center;gap:10px;
+  padding:0 16px;
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(18px);
+  box-shadow:0 3px 18px rgba(0,0,0,.28);
+  flex-shrink:0;
+}
+.hburg{
+  display:none;flex-direction:column;gap:4px;
+  padding:8px 6px;cursor:pointer;
+}
+.hburg span{
+  display:block;width:19px;height:2px;
+  background:var(--txt2);border-radius:2px;
+  transition:var(--tr);
+}
+.page-ttl{
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(11px,2.5vw,14px);
+  font-weight:700;letter-spacing:2px;color:#fff;
+  text-shadow:0 0 10px rgba(0,200,255,.25);
+  white-space:nowrap;
+}
+.search-box{
+  flex:1;max-width:360px;margin-left:auto;position:relative;
+}
+.search-box input{
+  width:100%;height:35px;
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--b2);border-radius:18px;
+  padding:0 36px 0 14px;font-size:12.5px;color:var(--txt);
+  transition:var(--tr);
+}
+.search-box input:focus{
+  outline:none;border-color:var(--cyan);
+  background:rgba(0,200,255,.05);
+  box-shadow:0 0 0 3px rgba(0,200,255,.1);
+}
+.search-box input::placeholder{color:var(--txt3)}
+.search-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--txt3);pointer-events:none}
+.top-btns{display:flex;align-items:center;gap:6px}
+.tbtn{
+  width:35px;height:35px;border-radius:var(--r);
+  background:rgba(255,255,255,.05);
+  border:1px solid var(--b2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;color:var(--txt2);
+  transition:var(--tr);position:relative;cursor:pointer;
+}
+.tbtn:hover{background:rgba(0,200,255,.1);border-color:rgba(0,200,255,.3);color:var(--cyan)}
+.ndot{
+  position:absolute;top:5px;right:5px;
+  width:7px;height:7px;border-radius:50%;
+  background:var(--err);border:2px solid var(--bg0);
+  box-shadow:0 0 5px var(--err);display:none;
+}
+
+/* ─────────────────────────────────────────
+   PAGE CONTENT
+───────────────────────────────────────── */
+.content{flex:1;padding:18px;overflow-y:auto;overflow-x:hidden}
+
+.sec{display:none;animation:fadeUp .35s cubic-bezier(.4,0,.2,1)}
+.sec.on{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─────────────────────────────────────────
+   SECTION HEADER
+───────────────────────────────────────── */
+.sec-hd{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  gap:10px;margin-bottom:18px;flex-wrap:wrap;
+}
+.sec-title{
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(15px,3.5vw,20px);
+  font-weight:800;color:#fff;letter-spacing:.5px;line-height:1.2;
+}
+.sec-title em{color:var(--cyan);font-style:normal}
+.sec-sub{font-size:12px;color:var(--txt3);margin-top:3px}
+
+/* ─────────────────────────────────────────
+   BUTTONS
+───────────────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:9px 18px;border-radius:var(--r);
+  font-size:12.5px;font-weight:600;letter-spacing:.3px;
+  transition:var(--tr);position:relative;overflow:hidden;
+  white-space:nowrap;touch-action:manipulation;
+  min-height:38px;
+}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.1),transparent);opacity:0;transition:.2s}
+.btn:hover::after,.btn:active::after{opacity:1}
+.btn:active{transform:scale(.97)}
+.btn-pri{background:linear-gradient(135deg,#0044cc,var(--blue2));color:#fff;box-shadow:0 4px 14px rgba(0,80,255,.38),inset 0 1px 0 rgba(255,255,255,.14)}
+.btn-pri:hover{transform:translateY(-1px);box-shadow:0 7px 22px rgba(0,80,255,.48),var(--glow)}
+.btn-out{background:transparent;border:1px solid var(--b1);color:var(--cyan)}
+.btn-out:hover{background:rgba(0,200,255,.08);border-color:var(--cyan)}
+.btn-ok{background:linear-gradient(135deg,#004d24,#009944);color:#fff;box-shadow:0 4px 14px rgba(0,153,68,.3)}
+.btn-ok:hover{transform:translateY(-1px)}
+.btn-err{background:linear-gradient(135deg,#7a0018,#cc002b);color:#fff;box-shadow:0 4px 14px rgba(204,0,43,.3)}
+.btn-err:hover{transform:translateY(-1px)}
+.btn-warn{background:linear-gradient(135deg,#664400,#cc8800);color:#fff}
+.btn-sm{padding:6px 13px;font-size:11.5px;min-height:32px}
+.btn-xs{padding:4px 9px;font-size:11px;min-height:28px}
+
+/* ─────────────────────────────────────────
+   CARDS
+───────────────────────────────────────── */
+.card{
+  background:var(--bg-card);
+  border:1px solid var(--b2);
+  border-radius:var(--r2);
+  padding:16px;
+  box-shadow:var(--sh);
+  position:relative;overflow:hidden;
+  transition:var(--tr);
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,200,255,.25),transparent);
+}
+.card:hover{border-color:rgba(0,200,255,.22)}
+
+/* ─────────────────────────────────────────
+   STAT CARDS
+───────────────────────────────────────── */
+.stats-row{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));
+  gap:12px;margin-bottom:18px;
+}
+.scard{
+  background:var(--bg-card);border:1px solid var(--b2);
+  border-radius:var(--r2);padding:16px;
+  position:relative;overflow:hidden;transition:var(--tr);
+}
+.scard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--g)}
+.scard:hover{transform:translateY(-3px);box-shadow:var(--sh),0 0 22px rgba(0,200,255,.09)}
+.sc-icon{
+  width:42px;height:42px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;margin-bottom:12px;flex-shrink:0;
+}
+.sc-val{
+  font-family:'Orbitron',sans-serif;
+  font-size:clamp(20px,4vw,28px);font-weight:800;
+  color:#fff;line-height:1;margin-bottom:3px;
+}
+.sc-lbl{font-size:11px;color:var(--txt3);letter-spacing:.8px;text-transform:uppercase}
+.sc-delta{font-size:10.5px;margin-top:7px;display:flex;align-items:center;gap:4px}
+.up{color:var(--ok)}.dn{color:var(--err)}
+
+/* ─────────────────────────────────────────
+   GRIDS
+───────────────────────────────────────── */
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ga{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
+
+/* ─────────────────────────────────────────
+   TABLE (horizontal scroll on mobile)
+───────────────────────────────────────── */
+.tbl-wrap{overflow-x:auto;border-radius:var(--r2);border:1px solid var(--b2);-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:520px}
+thead tr{background:rgba(0,40,100,.35)}
+th{padding:10px 14px;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);font-weight:600;text-align:left;border-bottom:1px solid var(--b2);white-space:nowrap}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .18s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(0,200,255,.035)}
+td{padding:10px 14px;font-size:12.5px;color:var(--txt2);white-space:nowrap}
+td:first-child{color:var(--txt);font-weight:500}
+
+/* ─────────────────────────────────────────
+   BADGES
+───────────────────────────────────────── */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 9px;border-radius:18px;
+  font-size:10.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;
+}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.b-ok{background:rgba(0,232,122,.1);color:var(--ok);border:1px solid rgba(0,232,122,.2)}
+.b-ok::before{background:var(--ok);box-shadow:0 0 5px var(--ok)}
+.b-warn{background:rgba(255,187,0,.1);color:var(--warn);border:1px solid rgba(255,187,0,.2)}
+.b-warn::before{background:var(--warn);box-shadow:0 0 5px var(--warn)}
+.b-err{background:rgba(255,51,85,.1);color:var(--err);border:1px solid rgba(255,51,85,.2)}
+.b-err::before{background:var(--err);box-shadow:0 0 5px var(--err)}
+.b-info{background:rgba(0,200,255,.1);color:var(--cyan);border:1px solid rgba(0,200,255,.2)}
+.b-info::before{background:var(--cyan);box-shadow:0 0 5px var(--cyan)}
+
+/* ─────────────────────────────────────────
+   FORMS
+───────────────────────────────────────── */
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:13px}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg.full{grid-column:1/-1}
+label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--txt3);font-weight:600}
+input,select,textarea{
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--b2);border-radius:var(--r);
+  padding:9px 12px;font-size:13px;color:var(--txt);
+  transition:var(--tr);width:100%;
+  -webkit-appearance:none;appearance:none;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none;border-color:var(--cyan);
+  background:rgba(0,200,255,.04);
+  box-shadow:0 0 0 3px rgba(0,200,255,.1);
+}
+input::placeholder,textarea::placeholder{color:var(--txt3)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%237ab5d8'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+select option{background:var(--bg2);color:var(--txt)}
+textarea{resize:vertical;min-height:80px}
+
+/* ─────────────────────────────────────────
+   MODAL
+───────────────────────────────────────── */
+.mo{
+  position:fixed;inset:0;background:rgba(0,0,0,.78);
+  display:flex;align-items:flex-end;justify-content:center;
+  z-index:600;padding:0;
+  backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity .28s;
+}
+.mo.on{opacity:1;pointer-events:auto}
+/* Desktop: center */
+@media(min-width:640px){
+  .mo{align-items:center;padding:16px}
+  .mbox{border-radius:var(--r3) !important;max-height:90vh}
+}
+.mbox{
+  background:var(--bg2);
+  border:1px solid var(--b1);
+  border-radius:var(--r3) var(--r3) 0 0;
+  width:100%;max-width:680px;
+  max-height:92vh;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+  box-shadow:var(--glow),0 20px 60px rgba(0,0,0,.8);
+  transform:translateY(40px);transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.mo.on .mbox{transform:translateY(0)}
+/* drag handle on mobile */
+.mhandle{
+  width:38px;height:4px;border-radius:2px;
+  background:rgba(255,255,255,.15);margin:10px auto 0;
+}
+@media(min-width:640px){.mhandle{display:none}}
+.mhd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px 12px;border-bottom:1px solid var(--b2);
+  position:sticky;top:0;background:var(--bg2);z-index:1;
+}
+.mtitle{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;color:#fff;letter-spacing:.8px}
+.mclose{
+  width:30px;height:30px;border-radius:8px;
+  background:rgba(255,255,255,.06);
+  color:var(--txt3);font-size:16px;
+  display:flex;align-items:center;justify-content:center;
+  transition:var(--tr);cursor:pointer;border:none;
+}
+.mclose:hover{background:rgba(255,51,85,.18);color:var(--err)}
+.mbody{padding:16px 18px}
+.mfoot{
+  padding:12px 18px;border-top:1px solid var(--b2);
+  display:flex;justify-content:flex-end;gap:8px;
+  flex-wrap:wrap;
+  position:sticky;bottom:0;background:var(--bg2);z-index:1;
+}
+
+/* ─────────────────────────────────────────
+   VEHICLE CARDS
+───────────────────────────────────────── */
+.vcard{
+  background:var(--bg-card);border:1px solid var(--b2);
+  border-radius:var(--r2);overflow:hidden;
+  transition:var(--tr);cursor:pointer;
+}
+.vcard:hover,.vcard:active{
+  border-color:rgba(0,200,255,.28);
+  transform:translateY(-3px);
+  box-shadow:var(--sh),0 0 22px rgba(0,200,255,.1);
+}
+.vcard-img{
+  height:120px;
+  background:linear-gradient(135deg,var(--bg2),var(--bg3));
+  display:flex;align-items:center;justify-content:center;
+  font-size:56px;position:relative;overflow:hidden;
+}
+.vcard-img::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 40%,var(--bg-card));
+}
+.vcard-body{padding:13px}
+.vplate{font-family:'Orbitron',sans-serif;font-size:13px;font-weight:800;color:#fff;letter-spacing:2.5px;margin-bottom:2px}
+.vmodel{font-size:11.5px;color:var(--txt3);margin-bottom:10px}
+.vstats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.vs{font-size:10.5px;color:var(--txt3)}
+.vs strong{color:var(--txt);display:block;font-size:12.5px}
+.vactions{display:flex;gap:7px;margin-top:10px}
+
+/* ─────────────────────────────────────────
+   DOCUMENT CARDS
+───────────────────────────────────────── */
+.dcard{
+  background:var(--bg-card);border:1px solid var(--b2);
+  border-radius:var(--r2);padding:14px;
+  display:flex;align-items:flex-start;gap:13px;
+  transition:var(--tr);
+}
+.dcard:hover{border-color:rgba(0,200,255,.22);transform:translateY(-2px)}
+.dicon{
+  width:44px;height:44px;border-radius:11px;
+  background:rgba(0,80,255,.15);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+}
+.dinfo{flex:1;min-width:0}
+.dname{font-size:13.5px;font-weight:600;color:var(--txt);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmeta{font-size:11px;color:var(--txt3)}
+.dacts{display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+
+/* ─────────────────────────────────────────
+   TIMELINE
+───────────────────────────────────────── */
+.tl{display:flex;flex-direction:column;gap:0}
+.tli{display:flex;gap:13px;padding-bottom:16px}
+.tli:last-child{padding-bottom:0}
+.tlline{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.tldot{
+  width:33px;height:33px;border-radius:50%;
+  background:var(--bg2);border:2px solid var(--blue);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;flex-shrink:0;
+  box-shadow:0 0 10px rgba(0,80,255,.25);z-index:1;
+}
+.tlcon{width:2px;flex:1;background:linear-gradient(180deg,var(--blue),transparent);min-height:16px;margin-top:3px}
+.tlc{
+  flex:1;background:rgba(255,255,255,.025);
+  border:1px solid var(--b2);border-radius:var(--r);
+  padding:10px 13px;min-width:0;
+}
+.tlt{font-size:12.5px;font-weight:600;color:var(--txt);margin-bottom:1px}
+.tlm{font-size:11px;color:var(--txt3)}
+
+/* ─────────────────────────────────────────
+   ALERTS PANEL
+───────────────────────────────────────── */
+.alerts-wrap{
+  background:linear-gradient(135deg,rgba(255,51,85,.07),rgba(255,51,85,.03));
+  border:1px solid rgba(255,51,85,.2);
+  border-radius:var(--r2);padding:14px;margin-bottom:16px;
+}
+.alerts-title{
+  display:flex;align-items:center;gap:7px;
+  font-size:11px;font-weight:700;letter-spacing:2px;
+  color:var(--err);text-transform:uppercase;margin-bottom:9px;
+}
+.alert-item{
+  display:flex;align-items:center;gap:9px;
+  font-size:11.5px;color:var(--txt2);
+  padding:5px 9px;background:rgba(255,255,255,.02);
+  border-radius:6px;margin-bottom:4px;
+}
+.alert-item:last-child{margin-bottom:0}
+.alert-item::before{content:'⚠';font-size:12px;flex-shrink:0}
+
+/* ─────────────────────────────────────────
+   PROGRESS BAR
+───────────────────────────────────────── */
+.pbar{height:5px;background:rgba(255,255,255,.07);border-radius:3px;overflow:hidden;margin:5px 0 3px}
+.pfill{height:100%;border-radius:3px;transition:width .9s cubic-bezier(.4,0,.2,1)}
+.pblue{background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.pgreen{background:linear-gradient(90deg,#004d24,var(--ok))}
+.pwarn{background:linear-gradient(90deg,#664400,var(--warn))}
+.perr{background:linear-gradient(90deg,#7a0018,var(--err))}
+
+/* ─────────────────────────────────────────
+   FILTER CHIPS
+───────────────────────────────────────── */
+.chips{display:flex;gap:7px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  padding:5px 13px;border-radius:18px;
+  font-size:11.5px;font-weight:500;white-space:nowrap;
+  border:1px solid var(--b2);background:transparent;color:var(--txt3);
+  transition:var(--tr);cursor:pointer;flex-shrink:0;
+}
+.chip:hover{border-color:rgba(0,200,255,.3);color:var(--cyan)}
+.chip.on{background:rgba(0,200,255,.12);border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(0,200,255,.12)}
+
+/* ─────────────────────────────────────────
+   CHARTS
+───────────────────────────────────────── */
+.chart-card{background:var(--bg-card);border:1px solid var(--b2);border-radius:var(--r2);padding:16px;box-shadow:var(--sh)}
+.ch-label{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--txt3);font-weight:600;margin-bottom:2px}
+.ch-title{font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;color:#fff;margin-bottom:14px}
+
+/* ─────────────────────────────────────────
+   EXPORT CARDS
+───────────────────────────────────────── */
+.ex-card{
+  background:var(--bg-card);border:1px solid var(--b2);
+  border-radius:var(--r2);padding:16px;
+  display:flex;align-items:center;gap:14px;
+  cursor:pointer;transition:var(--tr);
+}
+.ex-card:hover{transform:translateY(-3px);border-color:rgba(0,200,255,.3);box-shadow:var(--glow)}
+.ex-icon{font-size:28px;flex-shrink:0}
+.ex-lbl{font-size:13.5px;font-weight:600;color:var(--txt);margin-bottom:1px}
+.ex-desc{font-size:11px;color:var(--txt3)}
+
+/* ─────────────────────────────────────────
+   TOAST NOTIFICATIONS
+───────────────────────────────────────── */
+#toasts{
+  position:fixed;bottom:16px;right:16px;z-index:700;
+  display:flex;flex-direction:column;gap:7px;
+  pointer-events:none;max-width:calc(100vw - 32px);
+}
+.toast{
+  background:var(--bg2);border:1px solid var(--b1);
+  border-radius:var(--r2);padding:11px 14px;
+  min-width:240px;max-width:340px;
+  display:flex;align-items:flex-start;gap:10px;
+  box-shadow:var(--glow),0 10px 30px rgba(0,0,0,.6);
+  animation:tIn .35s cubic-bezier(.4,0,.2,1);
+  pointer-events:auto;transition:opacity .28s,transform .28s;
+}
+.toast.out{opacity:0;transform:translateX(20px)}
+@keyframes tIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+.toast-ico{font-size:18px;flex-shrink:0;margin-top:1px}
+.toast-msg{font-size:12.5px;color:var(--txt);font-weight:500}
+.toast-sub{font-size:10.5px;color:var(--txt3);margin-top:1px}
+
+/* ─────────────────────────────────────────
+   VEHICLE DIAGRAM
+───────────────────────────────────────── */
+.diag-wrap{
+  background:radial-gradient(ellipse at center,rgba(0,40,120,.14) 0%,transparent 70%);
+  border-radius:var(--r2);padding:14px;
+  border:1px solid var(--b2);
+  overflow:hidden;
+}
+.diag-ttl{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:12px;letter-spacing:2px}
+.car-svg{width:100%;max-height:230px;overflow:visible}
+.parts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:7px;margin-top:13px}
+.part{
+  display:flex;align-items:center;gap:7px;
+  background:rgba(255,255,255,.035);border:1px solid var(--b2);
+  border-radius:8px;padding:7px 11px;cursor:pointer;transition:var(--tr);
+}
+.part:hover{border-color:rgba(0,200,255,.28);background:rgba(0,200,255,.05)}
+.pdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.pname{font-size:11.5px;color:var(--txt);font-weight:500}
+.pst{font-size:9.5px;color:var(--txt3);margin-top:1px}
+
+/* ─────────────────────────────────────────
+   EMPTY STATE
+───────────────────────────────────────── */
+.empty{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:48px 20px;text-align:center;
+}
+.empty-ico{font-size:48px;margin-bottom:12px;opacity:.3}
+.empty-t{font-size:15px;font-weight:600;color:var(--txt);margin-bottom:4px}
+.empty-s{font-size:12.5px;color:var(--txt3)}
+
+/* ─────────────────────────────────────────
+   TABS
+───────────────────────────────────────── */
+.tabs{display:flex;gap:3px;background:rgba(255,255,255,.04);border-radius:var(--r);padding:3px;margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  flex:0 0 auto;padding:7px 14px;border-radius:8px;
+  font-size:11.5px;font-weight:600;cursor:pointer;
+  transition:var(--tr);color:var(--txt3);white-space:nowrap;
+}
+.tab.on{background:var(--bg-card);color:var(--cyan);box-shadow:0 2px 7px rgba(0,0,0,.28);border:1px solid var(--b2)}
+
+/* ─────────────────────────────────────────
+   RESPONSIVE
+───────────────────────────────────────── */
+@media(max-width:1024px){
+  :root{--sw:230px}
+  .g3{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:768px){
+  .sidebar{transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  .hburg{display:flex}
+  .g2,.g3{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .content{padding:13px}
+  .search-box{max-width:180px}
+  .sec-title{font-size:16px}
+}
+@media(max-width:480px){
+  .stats-row{grid-template-columns:1fr}
+  .top-btns .tbtn:not(:first-child){display:none}
+  .search-box{max-width:140px}
+  .mfoot{flex-direction:column}
+  .mfoot .btn{width:100%;justify-content:center}
+}
+
+/* prevent iOS rubber-band on body when modal open */
+body.modal-open{overflow:hidden;position:fixed;width:100%}
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="ld-ring"></div>
+  <div class="ld-logo">REALTEC</div>
+  <div class="ld-sub">Fleet Control System</div>
+  <div class="ld-bar-bg"><div class="ld-bar" id="ldBar"></div></div>
+  <div class="ld-pct" id="ldPct">0%</div>
+</div>
+
+<!-- BG -->
+<div class="bg-layer bg-mesh"></div>
+<div class="bg-layer bg-grid"></div>
+
+<div id="app">
+  <div id="overlay" onclick="closeSidebar()"></div>
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-name">REALTEC</div>
+      <div class="logo-tag">Engenharia</div>
+      <div class="logo-pill">SISTEMA ONLINE</div>
+    </div>
+
+    <div class="nav-cat">Principal</div>
+    <div class="nav-item on" data-page="dashboard"><span class="ni">⊞</span>Dashboard</div>
+    <div class="nav-item" data-page="vehicles"><span class="ni">🚗</span>Veículos</div>
+    <div class="nav-item" data-page="drivers"><span class="ni">👤</span>Motoristas</div>
+
+    <div class="nav-cat">Operações</div>
+    <div class="nav-item" data-page="fuel"><span class="ni">⛽</span>Abastecimentos</div>
+    <div class="nav-item" data-page="maintenance"><span class="ni">🔧</span>Manutenções</div>
+    <div class="nav-item" data-page="fines">
+      <span class="ni">⚠️</span>Multas
+      <span class="nbadge" id="fnBadge">0</span>
+    </div>
+
+    <div class="nav-cat">Gestão</div>
+    <div class="nav-item" data-page="documents"><span class="ni">📄</span>Documentos</div>
+    <div class="nav-item" data-page="reports"><span class="ni">📊</span>Relatórios</div>
+
+    <div class="sidebar-foot">
+      <div class="sys-info"><div class="sys-dot"></div>Sistema v2.1 — Online</div>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ═══ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="hburg" id="hburg" onclick="toggleSidebar()">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="page-ttl" id="pgTitle">DASHBOARD</div>
+      <div class="search-box">
+        <input type="text" placeholder="Buscar placa, motorista…" id="gSearch" autocomplete="off" oninput="doSearch(this.value)">
+        <span class="search-icon">🔍</span>
+      </div>
+      <div class="top-btns">
+        <div class="tbtn" onclick="navigate('documents')" title="Alertas">🔔<div class="ndot" id="ndot"></div></div>
+        <div class="tbtn" onclick="exportBackup()" title="Backup">💾</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="sec on" id="sec-dashboard">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Dashboard <em>Operacional</em></div>
+            <div class="sec-sub" id="dashDate"></div>
+          </div>
+        </div>
+        <div id="alertsArea"></div>
+        <div class="stats-row" id="statsGrid"></div>
+        <div class="g2" style="margin-bottom:14px">
+          <div class="chart-card">
+            <div class="ch-label">CUSTOS MENSAIS</div>
+            <div class="ch-title">Combustível vs Manutenção</div>
+            <canvas id="chCosts"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="ch-label">FROTA</div>
+            <div class="ch-title">Status dos Veículos</div>
+            <canvas id="chFleet"></canvas>
+          </div>
+        </div>
+        <div class="g2">
+          <div class="card">
+            <div class="ch-title" style="margin-bottom:13px">Timeline Operacional</div>
+            <div class="tl" id="dashTL"></div>
+          </div>
+          <div class="card">
+            <div class="ch-title" style="margin-bottom:13px">Próximas Revisões</div>
+            <div id="nextRevs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── VEHICLES ── -->
+      <div class="sec" id="sec-vehicles">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Controle de <em>Veículos</em></div>
+            <div class="sec-sub" id="vcCount"></div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mVehicle')">➕ Novo</button>
+        </div>
+        <div class="chips" id="vcChips">
+          <button class="chip on" data-f="all">Todos</button>
+          <button class="chip" data-f="ativo">✅ Ativos</button>
+          <button class="chip" data-f="manutencao">🔧 Manutenção</button>
+          <button class="chip" data-f="inativo">⛔ Inativos</button>
+        </div>
+        <div class="ga" id="vcGrid"></div>
+      </div>
+
+      <!-- ── DRIVERS ── -->
+      <div class="sec" id="sec-drivers">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Controle de <em>Motoristas</em></div>
+            <div class="sec-sub" id="drCount"></div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mDriver')">➕ Novo</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th>CNH</th><th>Cat.</th><th>Validade CNH</th><th>Telefone</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="drTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── FUEL ── -->
+      <div class="sec" id="sec-fuel">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Controle de <em>Abastecimentos</em></div>
+            <div class="sec-sub" id="fuCount"></div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mFuel')">➕ Registrar</button>
+        </div>
+        <div class="g2" style="margin-bottom:14px">
+          <div class="chart-card">
+            <div class="ch-label">CONSUMO</div>
+            <div class="ch-title">Litros por Mês</div>
+            <canvas id="chFuel"></canvas>
+          </div>
+          <div class="card" id="fuelSum"></div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Veículo</th><th>Litros</th><th>R$/L</th><th>Total</th><th>KM</th><th>Tipo</th><th>Posto</th><th></th></tr></thead>
+            <tbody id="fuTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── MAINTENANCE ── -->
+      <div class="sec" id="sec-maintenance">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Controle de <em>Manutenções</em></div>
+            <div class="sec-sub" id="maCount"></div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mMaint')">➕ Nova</button>
+        </div>
+        <div class="tbl-wrap" style="margin-bottom:14px">
+          <table>
+            <thead><tr><th>Data</th><th>Veículo</th><th>Tipo</th><th>Oficina</th><th>Valor</th><th>Próx. Revisão</th><th>Status</th><th></th></tr></thead>
+            <tbody id="maTable"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="ch-title" style="margin-bottom:13px">Timeline de Manutenções</div>
+          <div class="tl" id="maTL"></div>
+        </div>
+      </div>
+
+      <!-- ── FINES ── -->
+      <div class="sec" id="sec-fines">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Controle de <em>Multas</em></div>
+            <div class="sec-sub" id="fiCount"></div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mFine')">➕ Registrar</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th>Tipo</th><th>Valor</th><th>Pts</th><th>Status</th><th></th></tr></thead>
+            <tbody id="fiTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── DOCUMENTS ── -->
+      <div class="sec" id="sec-documents">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Gestão de <em>Documentos</em></div>
+            <div class="sec-sub">Controle de vencimentos</div>
+          </div>
+          <button class="btn btn-pri" onclick="openModal('mDoc')">➕ Novo</button>
+        </div>
+        <div class="ga" id="docGrid"></div>
+      </div>
+
+      <!-- ── REPORTS ── -->
+      <div class="sec" id="sec-reports">
+        <div class="sec-hd">
+          <div>
+            <div class="sec-title">Central de <em>Relatórios</em></div>
+            <div class="sec-sub">Exportação executiva de dados</div>
+          </div>
+        </div>
+        <div class="ga" style="margin-bottom:18px">
+          <div class="ex-card" onclick="exportPDF()"><div class="ex-icon">📄</div><div><div class="ex-lbl">Exportar PDF</div><div class="ex-desc">Relatório executivo</div></div></div>
+          <div class="ex-card" onclick="exportExcel()"><div class="ex-icon">📊</div><div><div class="ex-lbl">Exportar Excel</div><div class="ex-desc">Todos os dados em planilha</div></div></div>
+          <div class="ex-card" onclick="exportBackup()"><div class="ex-icon">💾</div><div><div class="ex-lbl">Backup JSON</div><div class="ex-desc">Salvar todos os dados</div></div></div>
+          <div class="ex-card" onclick="document.getElementById('restoreInput').click()"><div class="ex-icon">♻️</div><div><div class="ex-lbl">Restaurar Backup</div><div class="ex-desc">Importar arquivo JSON</div></div></div>
+        </div>
+        <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="restoreBackup(event)">
+        <div class="card" id="rptPreview"></div>
+      </div>
+
+    </div><!-- /content -->
+  </main>
+</div><!-- /app -->
+
+<!-- ═══════════════════════
+     MODALS
+═══════════════════════ -->
+
+<!-- VEHICLE -->
+<div class="mo" id="mVehicle">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">🚗 CADASTRO DE VEÍCULO</div><button class="mclose" onclick="closeModal('mVehicle')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="v_id">
+      <div class="fgrid">
+        <div class="fg"><label>Placa *</label><input id="v_plate" placeholder="ABC-1D23" style="text-transform:uppercase"></div>
+        <div class="fg"><label>Marca *</label><input id="v_brand" placeholder="Toyota, Ford…"></div>
+        <div class="fg"><label>Modelo *</label><input id="v_model" placeholder="Hilux, Ranger…"></div>
+        <div class="fg"><label>Ano</label><input id="v_year" type="number" placeholder="2023" inputmode="numeric"></div>
+        <div class="fg"><label>RENAVAM</label><input id="v_renavam" placeholder="00000000000" inputmode="numeric"></div>
+        <div class="fg"><label>Quilometragem</label><input id="v_km" type="number" placeholder="0" inputmode="numeric"></div>
+        <div class="fg"><label>Cor</label><input id="v_color" placeholder="Branco, Prata…"></div>
+        <div class="fg"><label>Combustível</label>
+          <select id="v_fuel"><option>Gasolina</option><option>Flex</option><option>Diesel</option><option>Diesel S-10</option><option>Elétrico</option><option>GNV</option></select>
+        </div>
+        <div class="fg"><label>Status</label>
+          <select id="v_status"><option value="ativo">✅ Ativo</option><option value="manutencao">🔧 Manutenção</option><option value="inativo">⛔ Inativo</option></select>
+        </div>
+        <div class="fg"><label>Motorista</label><select id="v_driver"><option value="">— Nenhum —</option></select></div>
+        <div class="fg full"><label>Observações</label><textarea id="v_obs" placeholder="Informações adicionais…"></textarea></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mVehicle')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveVehicle()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- VEHICLE DIAGRAM -->
+<div class="mo" id="mDiagram">
+  <div class="mbox" style="max-width:820px">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle" id="diagTitle">🔍 DIAGNÓSTICO</div><button class="mclose" onclick="closeModal('mDiagram')">✕</button></div>
+    <div class="mbody">
+      <div class="diag-wrap">
+        <div class="diag-ttl">MAPA TÉCNICO DE DIAGNÓSTICO</div>
+        <svg class="car-svg" viewBox="0 0 700 230" xmlns="http://www.w3.org/2000/svg" id="carSVG">
+          <defs>
+            <linearGradient id="bodyG" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" style="stop-color:#0d2040"/>
+              <stop offset="100%" style="stop-color:#071420"/>
+            </linearGradient>
+            <filter id="gf"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <!-- road -->
+          <line x1="30" y1="198" x2="670" y2="198" stroke="rgba(0,200,255,.12)" stroke-width="1" stroke-dasharray="10,8"/>
+          <!-- body -->
+          <path d="M75 175 L75 148 Q75 139 84 134 L152 120 L212 97 Q240 88 278 86 L422 86 Q460 88 488 97 L548 120 L616 134 Q625 139 625 148 L625 175 Z" fill="url(#bodyG)" stroke="rgba(0,200,255,.38)" stroke-width="1.5"/>
+          <!-- window left -->
+          <path d="M208 120 L233 99 Q247 92 270 90 L346 90 L346 120 Z" fill="rgba(0,100,200,.28)" stroke="rgba(0,200,255,.45)" stroke-width="1"/>
+          <!-- window right -->
+          <path d="M350 90 L430 90 Q453 92 467 99 L492 120 L350 120 Z" fill="rgba(0,100,200,.28)" stroke="rgba(0,200,255,.45)" stroke-width="1"/>
+          <!-- pillars -->
+          <path d="M148 120 L192 100 Q202 96 212 96 L204 120 Z" fill="rgba(0,80,180,.2)" stroke="rgba(0,200,255,.28)" stroke-width="1"/>
+          <path d="M496 120 L488 96 Q498 96 508 100 L552 120 Z" fill="rgba(0,80,180,.2)" stroke="rgba(0,200,255,.28)" stroke-width="1"/>
+          <!-- door line -->
+          <line x1="348" y1="120" x2="348" y2="177" stroke="rgba(0,200,255,.2)" stroke-width="1"/>
+          <!-- headlights -->
+          <ellipse cx="86" cy="156" rx="16" ry="9" fill="rgba(255,230,50,.12)" stroke="rgba(255,230,50,.5)" stroke-width="1.5" filter="url(#gf)"/>
+          <ellipse cx="614" cy="156" rx="16" ry="9" fill="rgba(255,80,80,.12)" stroke="rgba(255,80,80,.5)" stroke-width="1.5"/>
+          <!-- wheels -->
+          <circle cx="172" cy="193" r="28" fill="#050e1a" stroke="#1a3550" stroke-width="2"/>
+          <circle cx="172" cy="193" r="18" fill="#070f1e" stroke="rgba(0,200,255,.18)" stroke-width="1"/>
+          <circle cx="172" cy="193" r="7" fill="#0a1828"/>
+          <circle cx="528" cy="193" r="28" fill="#050e1a" stroke="#1a3550" stroke-width="2"/>
+          <circle cx="528" cy="193" r="18" fill="#070f1e" stroke="rgba(0,200,255,.18)" stroke-width="1"/>
+          <circle cx="528" cy="193" r="7" fill="#0a1828"/>
+          <!-- engine zone -->
+          <rect x="84" y="136" width="76" height="32" rx="4" fill="rgba(0,100,200,.1)" stroke="rgba(0,200,255,.18)" stroke-width="1" stroke-dasharray="4,3" id="svg-engine"/>
+          <text x="122" y="156" fill="rgba(0,200,255,.55)" font-size="8" text-anchor="middle" font-family="monospace">ENGINE</text>
+          <!-- brakes -->
+          <circle cx="147" cy="193" r="8" fill="rgba(0,255,120,.28)" stroke="rgba(0,255,120,.6)" stroke-width="1.5" id="svg-brake-l" filter="url(#gf)"/>
+          <circle cx="553" cy="193" r="8" fill="rgba(0,255,120,.28)" stroke="rgba(0,255,120,.6)" stroke-width="1.5" id="svg-brake-r" filter="url(#gf)"/>
+          <!-- suspension -->
+          <line x1="163" y1="175" x2="172" y2="190" stroke="rgba(0,200,255,.4)" stroke-width="2.5" id="svg-susp-l"/>
+          <line x1="537" y1="175" x2="528" y2="190" stroke="rgba(0,200,255,.4)" stroke-width="2.5" id="svg-susp-r"/>
+          <!-- oil -->
+          <rect x="324" y="140" width="52" height="22" rx="4" fill="rgba(0,100,200,.12)" stroke="rgba(0,200,255,.28)" stroke-width="1" id="svg-oil"/>
+          <text x="350" y="155" fill="rgba(0,200,255,.65)" font-size="8" text-anchor="middle" font-family="monospace">OIL</text>
+          <!-- battery -->
+          <rect x="536" y="136" width="72" height="28" rx="4" fill="rgba(0,100,200,.1)" stroke="rgba(0,200,255,.18)" stroke-width="1" stroke-dasharray="4,3" id="svg-battery"/>
+          <text x="572" y="154" fill="rgba(0,200,255,.55)" font-size="8" text-anchor="middle" font-family="monospace">BATTERY</text>
+          <text x="350" y="220" fill="rgba(0,200,255,.25)" font-size="9" text-anchor="middle" font-family="monospace" letter-spacing="3">REALTEC FLEET DIAGNOSTIC v2</text>
+        </svg>
+        <div class="parts-grid" id="partsLegend"></div>
+      </div>
+      <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px" id="diagHistory"></div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mDiagram')">Fechar</button>
+      <button class="btn btn-pri" onclick="closeModal('mDiagram');openModal('mMaint')">🔧 Nova Manutenção</button>
+    </div>
+  </div>
+</div>
+
+<!-- DRIVER -->
+<div class="mo" id="mDriver">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">👤 CADASTRO DE MOTORISTA</div><button class="mclose" onclick="closeModal('mDriver')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="d_id">
+      <div class="fgrid">
+        <div class="fg"><label>Nome Completo *</label><input id="d_name" placeholder="Nome completo"></div>
+        <div class="fg"><label>CPF</label><input id="d_cpf" placeholder="000.000.000-00" inputmode="numeric"></div>
+        <div class="fg"><label>Nº CNH *</label><input id="d_cnh" placeholder="00000000000" inputmode="numeric"></div>
+        <div class="fg"><label>Categoria CNH</label>
+          <select id="d_cat"><option>A</option><option>B</option><option>AB</option><option>C</option><option>D</option><option>E</option></select>
+        </div>
+        <div class="fg"><label>Validade CNH *</label><input id="d_exp" type="date"></div>
+        <div class="fg"><label>Telefone</label><input id="d_phone" placeholder="(11) 99999-9999" inputmode="tel"></div>
+        <div class="fg"><label>E-mail</label><input id="d_email" placeholder="email@realtec.com" inputmode="email"></div>
+        <div class="fg"><label>Status</label>
+          <select id="d_status"><option value="ativo">✅ Ativo</option><option value="inativo">⛔ Inativo</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mDriver')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveDriver()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- FUEL -->
+<div class="mo" id="mFuel">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">⛽ REGISTRAR ABASTECIMENTO</div><button class="mclose" onclick="closeModal('mFuel')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="fu_id">
+      <div class="fgrid">
+        <div class="fg"><label>Data *</label><input id="fu_date" type="date"></div>
+        <div class="fg"><label>Veículo *</label><select id="fu_veh"><option value="">— Selecionar —</option></select></div>
+        <div class="fg"><label>Motorista</label><select id="fu_drv"><option value="">— Selecionar —</option></select></div>
+        <div class="fg"><label>Litros *</label><input id="fu_liters" type="number" step="0.01" placeholder="50.00" inputmode="decimal"></div>
+        <div class="fg"><label>Valor por Litro (R$)</label><input id="fu_ppl" type="number" step="0.001" placeholder="6.39" inputmode="decimal"></div>
+        <div class="fg"><label>Total (R$)</label><input id="fu_total" type="number" step="0.01" placeholder="319.50" inputmode="decimal"></div>
+        <div class="fg"><label>KM Atual</label><input id="fu_km" type="number" placeholder="50000" inputmode="numeric"></div>
+        <div class="fg"><label>Tipo</label>
+          <select id="fu_type"><option>Gasolina</option><option>Gasolina Aditivada</option><option>Etanol</option><option>Diesel</option><option>Diesel S-10</option><option>GNV</option></select>
+        </div>
+        <div class="fg"><label>Posto</label><input id="fu_station" placeholder="Nome do posto"></div>
+        <div class="fg"><label>Tanque Cheio?</label>
+          <select id="fu_full"><option value="sim">✅ Sim</option><option value="nao">Parcial</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mFuel')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveFuel()">💾 Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAINTENANCE -->
+<div class="mo" id="mMaint">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">🔧 REGISTRAR MANUTENÇÃO</div><button class="mclose" onclick="closeModal('mMaint')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="ma_id">
+      <div class="fgrid">
+        <div class="fg"><label>Data *</label><input id="ma_date" type="date"></div>
+        <div class="fg"><label>Veículo *</label><select id="ma_veh"><option value="">— Selecionar —</option></select></div>
+        <div class="fg"><label>Tipo</label>
+          <select id="ma_type">
+            <option>Preventiva</option><option>Corretiva</option><option>Revisão</option>
+            <option>Troca de Óleo</option><option>Troca de Pneus</option><option>Freios</option>
+            <option>Suspensão</option><option>Elétrica</option><option>Funilaria</option><option>Outros</option>
+          </select>
+        </div>
+        <div class="fg"><label>Oficina</label><input id="ma_shop" placeholder="Nome da oficina"></div>
+        <div class="fg"><label>Valor (R$)</label><input id="ma_cost" type="number" step="0.01" placeholder="0.00" inputmode="decimal"></div>
+        <div class="fg"><label>KM na Manutenção</label><input id="ma_km" type="number" placeholder="0" inputmode="numeric"></div>
+        <div class="fg"><label>Próxima Revisão (data)</label><input id="ma_ndate" type="date"></div>
+        <div class="fg"><label>Próxima Revisão (KM)</label><input id="ma_nkm" type="number" placeholder="0" inputmode="numeric"></div>
+        <div class="fg"><label>Status</label>
+          <select id="ma_status"><option value="concluido">✅ Concluído</option><option value="andamento">🔄 Em Andamento</option><option value="agendado">📅 Agendado</option></select>
+        </div>
+        <div class="fg full"><label>Serviços / Peças</label><textarea id="ma_parts" placeholder="Descreva os serviços e peças…"></textarea></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mMaint')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveMaint()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- FINE -->
+<div class="mo" id="mFine">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">⚠️ REGISTRAR MULTA</div><button class="mclose" onclick="closeModal('mFine')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="fi_id">
+      <div class="fgrid">
+        <div class="fg"><label>Data *</label><input id="fi_date" type="date"></div>
+        <div class="fg"><label>Veículo *</label><select id="fi_veh"><option value="">— Selecionar —</option></select></div>
+        <div class="fg"><label>Motorista</label><select id="fi_drv"><option value="">— Não identificado —</option></select></div>
+        <div class="fg"><label>Tipo</label>
+          <select id="fi_type">
+            <option>Excesso de Velocidade — Leve</option><option>Excesso de Velocidade — Média</option>
+            <option>Excesso de Velocidade — Grave</option><option>Excesso de Velocidade — Gravíssima</option>
+            <option>Avanço de Sinal</option><option>Parada Proibida</option>
+            <option>Estacionamento Proibido</option><option>Uso do Celular</option><option>Outros</option>
+          </select>
+        </div>
+        <div class="fg"><label>Valor (R$)</label><input id="fi_val" type="number" step="0.01" placeholder="0.00" inputmode="decimal"></div>
+        <div class="fg"><label>Pontos CNH</label><input id="fi_pts" type="number" placeholder="0" inputmode="numeric"></div>
+        <div class="fg"><label>Vencimento</label><input id="fi_exp" type="date"></div>
+        <div class="fg"><label>Status</label>
+          <select id="fi_status"><option value="pendente">⏳ Pendente</option><option value="pago">✅ Pago</option><option value="recorrendo">📋 Recorrendo</option></select>
+        </div>
+        <div class="fg full"><label>Observações</label><textarea id="fi_obs" rows="2"></textarea></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mFine')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveFine()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DOCUMENT -->
+<div class="mo" id="mDoc">
+  <div class="mbox">
+    <div class="mhandle"></div>
+    <div class="mhd"><div class="mtitle">📄 CADASTRAR DOCUMENTO</div><button class="mclose" onclick="closeModal('mDoc')">✕</button></div>
+    <div class="mbody">
+      <input type="hidden" id="dc_id">
+      <div class="fgrid">
+        <div class="fg"><label>Tipo *</label>
+          <select id="dc_type"><option>IPVA</option><option>Seguro</option><option>Licenciamento</option><option>CNH — Motorista</option><option>Inspeção Veicular</option><option>DPVAT</option><option>Tacógrafo</option><option>Outros</option></select>
+        </div>
+        <div class="fg"><label>Referência (placa/motorista)</label><input id="dc_ref" placeholder="Ex: RLT-0001"></div>
+        <div class="fg"><label>Número / Protocolo</label><input id="dc_num" placeholder="Nº do documento"></div>
+        <div class="fg"><label>Data de Emissão</label><input id="dc_issue" type="date"></div>
+        <div class="fg"><label>Vencimento *</label><input id="dc_exp" type="date"></div>
+        <div class="fg"><label>Valor (R$)</label><input id="dc_val" type="number" step="0.01" placeholder="0.00" inputmode="decimal"></div>
+        <div class="fg full"><label>Observações</label><textarea id="dc_obs" rows="2"></textarea></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-out" onclick="closeModal('mDoc')">Cancelar</button>
+      <button class="btn btn-pri" onclick="saveDoc()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div id="toasts"></div>
+
+<!-- ═══════════════════════
+     JAVASCRIPT
+═══════════════════════ -->
+<script>
+'use strict';
+/* ────────────────────────────────────────
+   STORAGE
+──────────────────────────────────────── */
+const S={
+  g:k=>{try{return JSON.parse(localStorage.getItem('rfc_'+k)||'[]')}catch{return[]}},
+  s:(k,v)=>localStorage.setItem('rfc_'+k,JSON.stringify(v)),
+};
+let vehicles=S.g('v'),drivers=S.g('d'),fuelLogs=S.g('f'),
+    maints=S.g('m'),fines=S.g('fi'),docs=S.g('dc');
+
+function persist(){S.s('v',vehicles);S.s('d',drivers);S.s('f',fuelLogs);S.s('m',maints);S.s('fi',fines);S.s('dc',docs)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function today(){return new Date().toISOString().split('T')[0]}
+
+/* ────────────────────────────────────────
+   LOADER
+──────────────────────────────────────── */
+(function(){
+  const bar=document.getElementById('ldBar'),pct=document.getElementById('ldPct');
+  let p=0;
+  const iv=setInterval(()=>{
+    p+=Math.random()*20+3;
+    if(p>=100){p=100;clearInterval(iv);setTimeout(()=>{document.getElementById('loader').classList.add('gone');boot()},500)}
+    bar.style.width=p+'%';pct.textContent=Math.round(p)+'%';
+  },100);
+})();
+
+function boot(){
+  document.getElementById('dashDate').textContent=
+    new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  if(!vehicles.length) seedDemo();
+  else refreshAll();
+}
+
+/* ────────────────────────────────────────
+   DEMO DATA
+──────────────────────────────────────── */
+function seedDemo(){
+  drivers=[
+    {id:uid(),name:'Carlos Silva',cpf:'111.111.111-11',cnh:'12345678901',cat:'B',exp:'2026-08-15',phone:'(11) 99111-2222',email:'carlos@realtec.com',status:'ativo'},
+    {id:uid(),name:'Ana Rodrigues',cpf:'222.222.222-22',cnh:'98765432100',cat:'D',exp:'2025-03-10',phone:'(11) 99333-4444',email:'ana@realtec.com',status:'ativo'},
+    {id:uid(),name:'João Pereira',cpf:'333.333.333-33',cnh:'11111111111',cat:'C',exp:'2027-12-31',phone:'(11) 99555-6666',email:'joao@realtec.com',status:'ativo'}
+  ];
+  vehicles=[
+    {id:uid(),plate:'RLT-0001',brand:'Toyota',model:'Hilux',year:2022,renavam:'12345678901',km:48500,color:'Branco',fuel:'Diesel',status:'ativo',driver:drivers[0].id,obs:'Veículo de campo'},
+    {id:uid(),plate:'RLT-0002',brand:'Ford',model:'Ranger',year:2021,renavam:'98765432101',km:62300,color:'Prata',fuel:'Diesel',status:'ativo',driver:drivers[1].id,obs:''},
+    {id:uid(),plate:'RLT-0003',brand:'Volkswagen',model:'Amarok',year:2023,renavam:'11122233344',km:12000,color:'Preto',fuel:'Diesel',status:'manutencao',driver:'',obs:'Revisão preventiva'},
+    {id:uid(),plate:'RLT-0004',brand:'Fiat',model:'Ducato',year:2020,renavam:'55566677788',km:95000,color:'Branco',fuel:'Diesel',status:'ativo',driver:drivers[2].id,obs:'Van de transporte'}
+  ];
+  maints=[
+    {id:uid(),date:'2024-11-20',vehicle:vehicles[0].id,type:'Troca de Óleo',shop:'AutoCenter Premium',cost:450,km:47000,ndate:'2025-05-20',nkm:52000,status:'concluido',parts:'Óleo 15W40, filtro de óleo'},
+    {id:uid(),date:'2024-12-05',vehicle:vehicles[2].id,type:'Revisão',shop:'Toyota Autorizada',cost:1800,km:11500,ndate:'2025-06-05',nkm:17000,status:'andamento',parts:'Revisão completa 20.000 km'}
+  ];
+  fuelLogs=[
+    {id:uid(),date:'2025-01-10',vehicle:vehicles[0].id,driver:drivers[0].id,liters:80,ppl:6.39,total:511.2,km:48500,type:'Diesel S-10',station:'Posto Ipiranga',full:'sim'},
+    {id:uid(),date:'2025-01-08',vehicle:vehicles[1].id,driver:drivers[1].id,liters:65,ppl:6.29,total:408.85,km:62300,type:'Diesel',station:'BR Distribuidora',full:'sim'},
+    {id:uid(),date:'2025-01-05',vehicle:vehicles[3].id,driver:drivers[2].id,liters:90,ppl:6.15,total:553.5,km:95000,type:'Diesel',station:'Posto Shell',full:'sim'}
+  ];
+  fines=[
+    {id:uid(),date:'2024-12-10',vehicle:vehicles[1].id,driver:drivers[1].id,type:'Excesso de Velocidade — Média',val:195.23,pts:4,exp:'2025-03-10',status:'pendente',obs:'Rodovia SP-65'},
+    {id:uid(),date:'2024-11-15',vehicle:vehicles[0].id,driver:drivers[0].id,type:'Parada Proibida',val:88.38,pts:3,exp:'2025-02-15',status:'pago',obs:''}
+  ];
+  docs=[
+    {id:uid(),type:'IPVA',ref:'RLT-0001',num:'2025/001',issue:'2025-01-02',exp:'2025-12-31',val:3200,obs:'IPVA 2025'},
+    {id:uid(),type:'Seguro',ref:'RLT-0001',num:'POL-123456',issue:'2025-01-01',exp:'2026-01-01',val:4500,obs:'Porto Seguro'},
+    {id:uid(),type:'Licenciamento',ref:'RLT-0002',num:'2025/LIC',issue:'2025-02-01',exp:'2025-10-15',val:180,obs:''},
+    {id:uid(),type:'CNH — Motorista',ref:'Ana Rodrigues',num:'98765432100',issue:'2020-03-10',exp:'2025-03-10',val:0,obs:'Renovação urgente'}
+  ];
+  persist();
+  refreshAll();
+  toast('🚀 Demonstração carregada!','Sistema pronto para uso','ok');
+}
+
+/* ────────────────────────────────────────
+   NAVIGATION
+──────────────────────────────────────── */
+const titles={dashboard:'DASHBOARD',vehicles:'VEÍCULOS',drivers:'MOTORISTAS',
+  fuel:'ABASTECIMENTOS',maintenance:'MANUTENÇÕES',fines:'MULTAS',
+  documents:'DOCUMENTOS',reports:'RELATÓRIOS'};
+
+function navigate(page){
+  document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('on'));
+  const sec=document.getElementById('sec-'+page);
+  if(sec) sec.classList.add('on');
+  document.querySelectorAll('.nav-item').forEach(n=>{if(n.dataset.page===page) n.classList.add('on')});
+  document.getElementById('pgTitle').textContent=titles[page]||page.toUpperCase();
+  if(page==='reports') buildRptPreview();
+  closeSidebar();
+}
+
+document.querySelectorAll('.nav-item[data-page]').forEach(n=>{
+  n.addEventListener('click',()=>navigate(n.dataset.page));
+});
+
+/* ────────────────────────────────────────
+   SIDEBAR
+──────────────────────────────────────── */
+function toggleSidebar(){
+  const s=document.getElementById('sidebar');
+  const ov=document.getElementById('overlay');
+  s.classList.toggle('open');
+  ov.classList.toggle('show');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+/* ────────────────────────────────────────
+   MODAL
+──────────────────────────────────────── */
+function openModal(id){
+  fillSelects();
+  const m=document.getElementById(id);
+  if(!m) return;
+  m.classList.add('on');
+  document.body.classList.add('modal-open');
+}
+function closeModal(id){
+  const m=document.getElementById(id);
+  if(!m) return;
+  m.classList.remove('on');
+  // only remove body lock if no other modals open
+  if(!document.querySelector('.mo.on')) document.body.classList.remove('modal-open');
+}
+// Close on backdrop click
+document.querySelectorAll('.mo').forEach(m=>{
+  m.addEventListener('click',e=>{if(e.target===m) closeModal(m.id)});
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') document.querySelectorAll('.mo.on').forEach(m=>closeModal(m.id));
+});
+
+function fillSelects(){
+  // vehicle selects
+  ['fu_veh','ma_veh','fi_veh'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    const cur=el.value;
+    el.innerHTML='<option value="">— Selecionar —</option>'+
+      vehicles.map(v=>`<option value="${v.id}">${v.plate} — ${v.brand} ${v.model}</option>`).join('');
+    if(cur) el.value=cur;
+  });
+  // driver selects
+  ['fu_drv','fi_drv','v_driver'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    const cur=el.value;
+    const ph=id==='v_driver'?'— Nenhum —':'— Selecionar —';
+    el.innerHTML=`<option value="">${ph}</option>`+
+      drivers.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+    if(cur) el.value=cur;
+  });
+}
+
+/* ────────────────────────────────────────
+   TOAST
+──────────────────────────────────────── */
+function toast(msg,sub='',type='info'){
+  const ico={ok:'✅',warn:'⚠️',err:'❌',info:'💡'};
+  const c=document.getElementById('toasts');
+  const t=document.createElement('div');
+  t.className='toast';
+  t.innerHTML=`<div class="toast-ico">${ico[type]||'💡'}</div><div><div class="toast-msg">${msg}</div>${sub?`<div class="toast-sub">${sub}</div>`:''}</div>`;
+  c.appendChild(t);
+  setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),300)},4000);
+}
+
+/* ────────────────────────────────────────
+   HELPERS
+──────────────────────────────────────── */
+function R(v){return'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function fd(s){if(!s)return'—';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y}
+function daysTo(s){if(!s)return 9999;return Math.ceil((new Date(s+'T12:00:00')-new Date())/864e5)}
+function vname(id){const v=vehicles.find(x=>x.id===id);return v?v.plate+' — '+v.brand+' '+v.model:'—'}
+function dname(id){const d=drivers.find(x=>x.id===id);return d?d.name:'—'}
+function badge(s){
+  const cls={ativo:'b-ok',manutencao:'b-warn',inativo:'b-err',concluido:'b-ok',andamento:'b-info',agendado:'b-warn',pendente:'b-warn',pago:'b-ok',recorrendo:'b-info'};
+  const lbl={ativo:'Ativo',manutencao:'Manutenção',inativo:'Inativo',concluido:'Concluído',andamento:'Em Andamento',agendado:'Agendado',pendente:'Pendente',pago:'Pago',recorrendo:'Recorrendo'};
+  return`<span class="badge ${cls[s]||'b-info'}">${lbl[s]||s}</span>`;
+}
+function cEmoji(b){return({toyota:'🚙',ford:'🛻',volkswagen:'🚐',fiat:'🚗',chevrolet:'🚗',honda:'🚗',hyundai:'🚗',jeep:'🚙',mercedes:'🚐',volvo:'🚛'})[b?.toLowerCase()]||'🚗'}
+function clr(f){return({ok:'var(--ok)',warn:'var(--warn)',danger:'var(--err)',...{}})[f]||'var(--ok)'}
+
+/* ────────────────────────────────────────
+   SAVE — VEHICLE
+──────────────────────────────────────── */
+function saveVehicle(){
+  const id=document.getElementById('v_id').value;
+  const v={
+    id:id||uid(),
+    plate:document.getElementById('v_plate').value.trim().toUpperCase(),
+    brand:document.getElementById('v_brand').value.trim(),
+    model:document.getElementById('v_model').value.trim(),
+    year:+document.getElementById('v_year').value||0,
+    renavam:document.getElementById('v_renavam').value.trim(),
+    km:+document.getElementById('v_km').value||0,
+    color:document.getElementById('v_color').value.trim(),
+    fuel:document.getElementById('v_fuel').value,
+    status:document.getElementById('v_status').value,
+    driver:document.getElementById('v_driver').value,
+    obs:document.getElementById('v_obs').value.trim()
+  };
+  if(!v.plate||!v.brand||!v.model){toast('Preencha: Placa, Marca e Modelo','','warn');return}
+  if(id){const i=vehicles.findIndex(x=>x.id===id);if(i>-1)vehicles[i]=v}else vehicles.push(v);
+  persist();refreshAll();closeModal('mVehicle');
+  toast('🚗 Veículo salvo!',v.plate+' — '+v.brand+' '+v.model,'ok');
+  ['v_id','v_plate','v_brand','v_model','v_year','v_renavam','v_km','v_color','v_obs'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+}
+
+/* ────────────────────────────────────────
+   SAVE — DRIVER
+──────────────────────────────────────── */
+function saveDriver(){
+  const id=document.getElementById('d_id').value;
+  const d={
+    id:id||uid(),name:document.getElementById('d_name').value.trim(),
+    cpf:document.getElementById('d_cpf').value.trim(),cnh:document.getElementById('d_cnh').value.trim(),
+    cat:document.getElementById('d_cat').value,exp:document.getElementById('d_exp').value,
+    phone:document.getElementById('d_phone').value.trim(),email:document.getElementById('d_email').value.trim(),
+    status:document.getElementById('d_status').value
+  };
+  if(!d.name||!d.cnh){toast('Preencha: Nome e CNH','','warn');return}
+  if(id){const i=drivers.findIndex(x=>x.id===id);if(i>-1)drivers[i]=d}else drivers.push(d);
+  persist();refreshAll();closeModal('mDriver');toast('👤 Motorista salvo!',d.name,'ok');
+}
+
+/* ────────────────────────────────────────
+   SAVE — FUEL
+──────────────────────────────────────── */
+function saveFuel(){
+  const id=document.getElementById('fu_id').value;
+  let total=+document.getElementById('fu_total').value||0;
+  const liters=+document.getElementById('fu_liters').value||0;
+  const ppl=+document.getElementById('fu_ppl').value||0;
+  if(!total&&liters&&ppl) total=+(liters*ppl).toFixed(2);
+  const f={
+    id:id||uid(),date:document.getElementById('fu_date').value,
+    vehicle:document.getElementById('fu_veh').value,driver:document.getElementById('fu_drv').value,
+    liters,ppl,total,km:+document.getElementById('fu_km').value||0,
+    type:document.getElementById('fu_type').value,station:document.getElementById('fu_station').value.trim(),
+    full:document.getElementById('fu_full').value
+  };
+  if(!f.date||!f.vehicle){toast('Preencha: Data e Veículo','','warn');return}
+  if(id){const i=fuelLogs.findIndex(x=>x.id===id);if(i>-1)fuelLogs[i]=f}else fuelLogs.push(f);
+  persist();refreshAll();closeModal('mFuel');
+  toast('⛽ Abastecimento registrado!',R(f.total)+' — '+f.liters+'L','ok');
+}
+
+/* ────────────────────────────────────────
+   SAVE — MAINTENANCE
+──────────────────────────────────────── */
+function saveMaint(){
+  const id=document.getElementById('ma_id').value;
+  const m={
+    id:id||uid(),date:document.getElementById('ma_date').value,
+    vehicle:document.getElementById('ma_veh').value,type:document.getElementById('ma_type').value,
+    shop:document.getElementById('ma_shop').value.trim(),cost:+document.getElementById('ma_cost').value||0,
+    km:+document.getElementById('ma_km').value||0,ndate:document.getElementById('ma_ndate').value,
+    nkm:+document.getElementById('ma_nkm').value||0,status:document.getElementById('ma_status').value,
+    parts:document.getElementById('ma_parts').value.trim()
+  };
+  if(!m.date||!m.vehicle){toast('Preencha: Data e Veículo','','warn');return}
+  if(id){const i=maints.findIndex(x=>x.id===id);if(i>-1)maints[i]=m}else maints.push(m);
+  persist();refreshAll();closeModal('mMaint');toast('🔧 Manutenção salva!',m.type,'ok');
+}
+
+/* ────────────────────────────────────────
+   SAVE — FINE
+──────────────────────────────────────── */
+function saveFine(){
+  const id=document.getElementById('fi_id').value;
+  const f={
+    id:id||uid(),date:document.getElementById('fi_date').value,
+    vehicle:document.getElementById('fi_veh').value,driver:document.getElementById('fi_drv').value,
+    type:document.getElementById('fi_type').value,val:+document.getElementById('fi_val').value||0,
+    pts:+document.getElementById('fi_pts').value||0,exp:document.getElementById('fi_exp').value,
+    status:document.getElementById('fi_status').value,obs:document.getElementById('fi_obs').value.trim()
+  };
+  if(!f.date||!f.vehicle){toast('Preencha: Data e Veículo','','warn');return}
+  if(id){const i=fines.findIndex(x=>x.id===id);if(i>-1)fines[i]=f}else fines.push(f);
+  persist();refreshAll();closeModal('mFine');
+  toast('⚠️ Multa registrada!',R(f.val),f.status==='pendente'?'warn':'ok');
+}
+
+/* ────────────────────────────────────────
+   SAVE — DOCUMENT
+──────────────────────────────────────── */
+function saveDoc(){
+  const id=document.getElementById('dc_id').value;
+  const d={
+    id:id||uid(),type:document.getElementById('dc_type').value,
+    ref:document.getElementById('dc_ref').value.trim(),num:document.getElementById('dc_num').value.trim(),
+    issue:document.getElementById('dc_issue').value,exp:document.getElementById('dc_exp').value,
+    val:+document.getElementById('dc_val').value||0,obs:document.getElementById('dc_obs').value.trim()
+  };
+  if(!d.exp){toast('Preencha a Data de Vencimento','','warn');return}
+  if(id){const i=docs.findIndex(x=>x.id===id);if(i>-1)docs[i]=d}else docs.push(d);
+  persist();refreshAll();closeModal('mDoc');toast('📄 Documento salvo!',d.type,'ok');
+}
+
+/* ────────────────────────────────────────
+   DELETE
+──────────────────────────────────────── */
+function del(col,id,lbl){
+  if(!confirm('Excluir "'+lbl+'"?')) return;
+  const map={vehicles,drivers,fuelLogs,maints,fines,docs};
+  const arr=map[col];const i=arr.findIndex(x=>x.id===id);
+  if(i>-1){arr.splice(i,1);persist();refreshAll();toast('🗑️ Excluído','','warn')}
+}
+
+/* ────────────────────────────────────────
+   EDIT LOADERS
+──────────────────────────────────────── */
+function editVehicle(id){
+  const v=vehicles.find(x=>x.id===id);if(!v)return;
+  fillSelects();
+  ({v_id:v.id,v_plate:v.plate,v_brand:v.brand,v_model:v.model,v_year:v.year,
+    v_renavam:v.renavam,v_km:v.km,v_color:v.color,v_fuel:v.fuel,
+    v_status:v.status,v_driver:v.driver,v_obs:v.obs})
+    [Symbol.iterator]; // just a trick — do it properly:
+  const m={v_id:v.id,v_plate:v.plate,v_brand:v.brand,v_model:v.model,v_year:v.year,
+    v_renavam:v.renavam,v_km:v.km,v_color:v.color,v_fuel:v.fuel,
+    v_status:v.status,v_driver:v.driver||'',v_obs:v.obs};
+  Object.entries(m).forEach(([k,val])=>{const el=document.getElementById(k);if(el)el.value=val??''});
+  openModal('mVehicle');
+}
+function editDriver(id){
+  const v=drivers.find(x=>x.id===id);if(!v)return;
+  const m={d_id:v.id,d_name:v.name,d_cpf:v.cpf,d_cnh:v.cnh,d_cat:v.cat,d_exp:v.exp,d_phone:v.phone,d_email:v.email,d_status:v.status};
+  Object.entries(m).forEach(([k,val])=>{const el=document.getElementById(k);if(el)el.value=val??''});
+  openModal('mDriver');
+}
+function editMaint(id){
+  const v=maints.find(x=>x.id===id);if(!v)return;
+  fillSelects();
+  const m={ma_id:v.id,ma_date:v.date,ma_veh:v.vehicle,ma_type:v.type,ma_shop:v.shop,ma_cost:v.cost,ma_km:v.km,ma_ndate:v.ndate,ma_nkm:v.nkm,ma_status:v.status,ma_parts:v.parts};
+  Object.entries(m).forEach(([k,val])=>{const el=document.getElementById(k);if(el)el.value=val??''});
+  openModal('mMaint');
+}
+function editFine(id){
+  const v=fines.find(x=>x.id===id);if(!v)return;
+  fillSelects();
+  const m={fi_id:v.id,fi_date:v.date,fi_veh:v.vehicle,fi_drv:v.driver||'',fi_type:v.type,fi_val:v.val,fi_pts:v.pts,fi_exp:v.exp,fi_status:v.status,fi_obs:v.obs};
+  Object.entries(m).forEach(([k,val])=>{const el=document.getElementById(k);if(el)el.value=val??''});
+  openModal('mFine');
+}
+function editDoc(id){
+  const v=docs.find(x=>x.id===id);if(!v)return;
+  const m={dc_id:v.id,dc_type:v.type,dc_ref:v.ref,dc_num:v.num,dc_issue:v.issue,dc_exp:v.exp,dc_val:v.val,dc_obs:v.obs};
+  Object.entries(m).forEach(([k,val])=>{const el=document.getElementById(k);if(el)el.value=val??''});
+  openModal('mDoc');
+}
+
+/* ────────────────────────────────────────
+   REFRESH ALL
+──────────────────────────────────────── */
+function refreshAll(){
+  vehicles=S.g('v');drivers=S.g('d');fuelLogs=S.g('f');
+  maints=S.g('m');fines=S.g('fi');docs=S.g('dc');
+  renderDash();renderVehicles();renderDrivers();
+  renderFuel();renderMaint();renderFines();renderDocs();
+  updateBadges();renderCharts();
+}
+
+/* ────────────────────────────────────────
+   DASHBOARD
+──────────────────────────────────────── */
+function renderDash(){
+  const tv=vehicles.length;
+  const av=vehicles.filter(v=>v.status==='ativo').length;
+  const mv=vehicles.filter(v=>v.status==='manutencao').length;
+  const pf=fines.filter(f=>f.status==='pendente').length;
+  const tfc=fuelLogs.reduce((a,f)=>a+(+f.total||0),0);
+  const tmc=maints.reduce((a,m)=>a+(+m.cost||0),0);
+
+  const st=[
+    {ico:'🚗',lbl:'Total Veículos',val:tv,delta:'cadastrados',dt:'up',g:'linear-gradient(135deg,#002699,#0055ff)',ib:'rgba(0,80,255,.2)'},
+    {ico:'✅',lbl:'Ativos',val:av,delta:(tv?Math.round(av/tv*100):0)+'% da frota',dt:'up',g:'linear-gradient(135deg,#004d1f,#009944)',ib:'rgba(0,153,68,.2)'},
+    {ico:'🔧',lbl:'Em Manutenção',val:mv,delta:mv?'Atenção':'Frota OK',dt:mv?'dn':'up',g:'linear-gradient(135deg,#664400,#cc8800)',ib:'rgba(204,136,0,.2)'},
+    {ico:'⚠️',lbl:'Multas Pendentes',val:pf,delta:pf?'Requer ação':'Sem pendências',dt:pf?'dn':'up',g:'linear-gradient(135deg,#7a0018,#cc002b)',ib:'rgba(204,0,43,.2)'},
+    {ico:'⛽',lbl:'Custo Combustível',val:R(tfc),delta:fuelLogs.length+' abastecimentos',dt:'up',g:'linear-gradient(135deg,#003380,#007acc)',ib:'rgba(0,122,204,.2)'},
+    {ico:'💰',lbl:'Custo Total',val:R(tfc+tmc),delta:'Comb. + Manutenção',dt:'up',g:'linear-gradient(135deg,#1a0066,#4400cc)',ib:'rgba(68,0,204,.2)'}
+  ];
+
+  document.getElementById('statsGrid').innerHTML=st.map((s,i)=>`
+    <div class="scard" style="--g:${s.g};animation-delay:${i*.07}s">
+      <div class="sc-icon" style="background:${s.ib}">${s.ico}</div>
+      <div class="sc-val">${s.val}</div>
+      <div class="sc-lbl">${s.lbl}</div>
+      <div class="sc-delta ${s.dt}">${s.dt==='up'?'↑':'↓'} ${s.delta}</div>
+    </div>`).join('');
+
+  // Alerts
+  const alerts=buildAlertsList();
+  const aa=document.getElementById('alertsArea');
+  aa.innerHTML=alerts.length?`
+    <div class="alerts-wrap">
+      <div class="alerts-title">🚨 ALERTAS ATIVOS (${alerts.length})</div>
+      ${alerts.map(a=>`<div class="alert-item">${a}</div>`).join('')}
+    </div>`:'';
+
+  // Timeline
+  const evts=[
+    ...fuelLogs.map(f=>({date:f.date,ico:'⛽',t:'Abastecimento — '+vname(f.vehicle),m:R(f.total)+' • '+f.liters+'L'})),
+    ...maints.map(m=>({date:m.date,ico:'🔧',t:'Manutenção — '+m.type,m:vname(m.vehicle)+' • '+R(m.cost)})),
+    ...fines.map(f=>({date:f.date,ico:'⚠️',t:'Multa — '+f.type.split('—')[0].trim(),m:vname(f.vehicle)+' • '+R(f.val)}))
+  ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,6);
+
+  document.getElementById('dashTL').innerHTML=evts.length?evts.map((e,i)=>`
+    <div class="tli">
+      <div class="tlline">
+        <div class="tldot">${e.ico}</div>
+        ${i<evts.length-1?'<div class="tlcon"></div>':''}
+      </div>
+      <div class="tlc">
+        <div class="tlt">${e.t}</div>
+        <div class="tlm">${fd(e.date)} • ${e.m}</div>
+      </div>
+    </div>`).join('')
+  :'<div class="empty"><div class="empty-ico">📋</div><div class="empty-s">Sem registros</div></div>';
+
+  // Next reviews
+  const nr=maints.filter(m=>m.ndate).sort((a,b)=>new Date(a.ndate)-new Date(b.ndate)).slice(0,4);
+  document.getElementById('nextRevs').innerHTML=nr.length?nr.map(m=>{
+    const d=daysTo(m.ndate);
+    const pc=d<0?'err':d<30?'err':d<90?'warn':'green';
+    const bc=d<0?'b-err':d<30?'b-err':d<90?'b-warn':'b-ok';
+    return`<div style="margin-bottom:13px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:var(--txt)">${vname(m.vehicle)}</div>
+          <div style="font-size:11px;color:var(--txt3)">${m.type}</div>
+        </div>
+        <span class="badge ${bc}">${d<=0?'Vencido':d+' dias'}</span>
+      </div>
+      <div class="pbar"><div class="pfill p${pc==='green'?'green':pc}" style="width:${Math.max(0,Math.min(100,100-d/365*100))}%"></div></div>
+      <div style="font-size:10px;color:var(--txt3);margin-top:2px">${fd(m.ndate)}</div>
+    </div>`}).join('')
+  :'<div class="empty"><div class="empty-ico">🗓️</div><div class="empty-s">Nenhuma revisão agendada</div></div>';
+}
+
+/* ────────────────────────────────────────
+   VEHICLES
+──────────────────────────────────────── */
+let vcFilter='all';
+document.getElementById('vcChips').addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  document.querySelectorAll('#vcChips .chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on');vcFilter=c.dataset.f;renderVehicles();
+});
+
+function renderVehicles(){
+  const list=vcFilter==='all'?vehicles:vehicles.filter(v=>v.status===vcFilter);
+  document.getElementById('vcCount').textContent=list.length+' veículo(s)';
+  document.getElementById('vcGrid').innerHTML=list.length?list.map(v=>`
+    <div class="vcard" onclick="openDiag('${v.id}')">
+      <div class="vcard-img">${cEmoji(v.brand)}</div>
+      <div class="vcard-body">
+        <div class="vplate">${v.plate}</div>
+        <div class="vmodel">${v.brand} ${v.model} ${v.year||''}</div>
+        <div class="vstats">
+          <div class="vs"><strong>${(v.km||0).toLocaleString('pt-BR')} km</strong>KM</div>
+          <div class="vs"><strong>${v.fuel||'—'}</strong>Comb.</div>
+          <div class="vs"><strong>${v.color||'—'}</strong>Cor</div>
+        </div>
+        ${badge(v.status)}
+        <div class="vactions" onclick="event.stopPropagation()">
+          <button class="btn btn-out btn-sm" onclick="editVehicle('${v.id}')">✏️ Editar</button>
+          <button class="btn btn-err btn-sm" onclick="del('vehicles','${v.id}','${v.plate}')">🗑️</button>
+        </div>
+      </div>
+    </div>`).join('')
+  :'<div class="empty" style="grid-column:1/-1"><div class="empty-ico">🚗</div><div class="empty-t">Nenhum veículo</div><div class="empty-s">Clique em "Novo" para adicionar</div></div>';
+}
+
+/* ────────────────────────────────────────
+   VEHICLE DIAGRAM
+──────────────────────────────────────── */
+function openDiag(vid){
+  const v=vehicles.find(x=>x.id===vid);if(!v)return;
+  document.getElementById('diagTitle').textContent=`🔍 ${v.plate} — ${v.brand} ${v.model}`;
+
+  const vm=maints.filter(m=>m.vehicle===vid);
+  const ps={engine:'ok',tires:'ok',brakes:'ok',suspension:'ok',battery:'ok',oil:'ok',electrical:'ok'};
+
+  const oils=vm.filter(m=>m.type.includes('Óleo')).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  if(!oils.length){ps.oil='danger';ps.engine='warn'}
+  else{
+    const d=Math.floor((new Date()-new Date(oils[0].date+'T12:00:00'))/864e5);
+    if(d>180)ps.oil='danger'; else if(d>90)ps.oil='warn';
+  }
+  if(!vm.some(m=>m.type.includes('Freios'))&&v.km>40000)ps.brakes='warn';
+  if(!vm.some(m=>m.type.includes('Pneus'))&&v.km>50000)ps.tires='warn';
+  if(v.status==='manutencao'){ps.engine='danger';ps.oil='danger'}
+  if(v.year&&v.year<2021)ps.battery='warn';
+
+  const CC={ok:'var(--ok)',warn:'var(--warn)',danger:'var(--err)'};
+  const svg=document.getElementById('carSVG');
+  const sp=(id,fill,stroke)=>{const el=svg.getElementById(id);if(!el)return;el.style.fill=fill;el.style.stroke=stroke};
+  sp('svg-engine',`${CC[ps.engine]}18`,`${CC[ps.engine]}66`);
+  sp('svg-oil',`${CC[ps.oil]}22`,`${CC[ps.oil]}88`);
+  sp('svg-battery',`${CC[ps.battery]}18`,`${CC[ps.battery]}66`);
+  sp('svg-brake-l',`${CC[ps.brakes]}44`,CC[ps.brakes]);
+  sp('svg-brake-r',`${CC[ps.brakes]}44`,CC[ps.brakes]);
+  ['svg-susp-l','svg-susp-r'].forEach(id=>{const el=svg.getElementById(id);if(el)el.style.stroke=CC[ps.suspension]});
+
+  const stLbl={ok:'OK — Normal',warn:'Atenção',danger:'Urgente'};
+  const parts=[
+    {k:'engine',n:'Motor'},{k:'oil',n:'Óleo'},{k:'brakes',n:'Freios'},
+    {k:'tires',n:'Pneus'},{k:'suspension',n:'Suspensão'},{k:'battery',n:'Bateria'},{k:'electrical',n:'Elétrica'}
+  ];
+  document.getElementById('partsLegend').innerHTML=parts.map(p=>`
+    <div class="part">
+      <div class="pdot" style="background:${CC[ps[p.k]]};box-shadow:0 0 7px ${CC[ps[p.k]]}"></div>
+      <div><div class="pname">${p.n}</div><div class="pst">${stLbl[ps[p.k]]}</div></div>
+    </div>`).join('');
+
+  document.getElementById('diagHistory').innerHTML=vm.length?vm.slice(-4).reverse().map(m=>`
+    <div class="tlc" style="background:rgba(0,80,255,.07);border-radius:10px;padding:11px">
+      <div style="font-size:10px;color:var(--cyan);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">${m.type}</div>
+      <div style="font-size:12px;color:var(--txt)">${m.shop||'—'}</div>
+      <div style="font-size:10.5px;color:var(--txt3)">${fd(m.date)} • ${R(m.cost)}</div>
+    </div>`).join('')
+  :'<div style="grid-column:1/-1;text-align:center;color:var(--txt3);font-size:12px;padding:16px">Sem histórico de manutenções</div>';
+
+  openModal('mDiagram');
+}
+
+/* ────────────────────────────────────────
+   DRIVERS
+──────────────────────────────────────── */
+function renderDrivers(){
+  document.getElementById('drCount').textContent=drivers.length+' motorista(s)';
+  document.getElementById('drTable').innerHTML=drivers.length?drivers.map(d=>{
+    const days=daysTo(d.exp);
+    const bc=days<0?'b-err':days<30?'b-err':days<90?'b-warn':'b-ok';
+    return`<tr>
+      <td>${d.name}</td>
+      <td style="font-family:monospace;font-size:11.5px">${d.cnh}</td>
+      <td><span class="badge b-info">${d.cat}</span></td>
+      <td><span class="badge ${bc}">${fd(d.exp)}</span></td>
+      <td>${d.phone||'—'}</td>
+      <td>${badge(d.status)}</td>
+      <td style="display:flex;gap:5px">
+        <button class="btn btn-out btn-xs" onclick="editDriver('${d.id}')">✏️</button>
+        <button class="btn btn-err btn-xs" onclick="del('drivers','${d.id}','${d.name}')">🗑️</button>
+      </td>
+    </tr>`;}).join('')
+  :`<tr><td colspan="7" style="text-align:center;padding:36px;color:var(--txt3)">Nenhum motorista cadastrado</td></tr>`;
+}
+
+/* ────────────────────────────────────────
+   FUEL
+──────────────────────────────────────── */
+function renderFuel(){
+  document.getElementById('fuCount').textContent=fuelLogs.length+' registro(s)';
+  document.getElementById('fuTable').innerHTML=fuelLogs.length?[...fuelLogs].reverse().map(f=>`
+    <tr>
+      <td>${fd(f.date)}</td><td>${vname(f.vehicle)}</td>
+      <td>${f.liters}L</td><td>${R(f.ppl)}</td>
+      <td><strong>${R(f.total)}</strong></td>
+      <td>${(f.km||0).toLocaleString('pt-BR')} km</td>
+      <td>${f.type}</td><td>${f.station||'—'}</td>
+      <td><button class="btn btn-err btn-xs" onclick="del('fuelLogs','${f.id}','abastecimento')">🗑️</button></td>
+    </tr>`).join('')
+  :`<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--txt3)">Sem registros</td></tr>`;
+
+  const tl=fuelLogs.reduce((a,f)=>a+(+f.liters||0),0);
+  const tv=fuelLogs.reduce((a,f)=>a+(+f.total||0),0);
+  document.getElementById('fuelSum').innerHTML=`
+    <div class="ch-title" style="margin-bottom:13px">Resumo de Abastecimentos</div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      ${[['⛽ Total Abastecido',tl.toFixed(1)+' L'],['💰 Total Gasto',R(tv)],['📋 Registros',fuelLogs.length+' abastecimentos']].map(([l,v])=>`
+        <div style="display:flex;justify-content:space-between;padding:9px 13px;background:rgba(0,200,255,.05);border:1px solid var(--b2);border-radius:8px">
+          <span style="font-size:12.5px;color:var(--txt3)">${l}</span>
+          <strong style="font-size:14px;color:var(--txt)">${v}</strong>
+        </div>`).join('')}
+    </div>`;
+}
+
+/* ────────────────────────────────────────
+   MAINTENANCE
+──────────────────────────────────────── */
+function renderMaint(){
+  document.getElementById('maCount').textContent=maints.length+' registro(s)';
+  document.getElementById('maTable').innerHTML=maints.length?[...maints].reverse().map(m=>`
+    <tr>
+      <td>${fd(m.date)}</td><td>${vname(m.vehicle)}</td>
+      <td>${m.type}</td><td>${m.shop||'—'}</td>
+      <td>${R(m.cost)}</td><td>${m.ndate?fd(m.ndate):'—'}</td>
+      <td>${badge(m.status)}</td>
+      <td style="display:flex;gap:5px">
+        <button class="btn btn-out btn-xs" onclick="editMaint('${m.id}')">✏️</button>
+        <button class="btn btn-err btn-xs" onclick="del('maints','${m.id}','manutenção')">🗑️</button>
+      </td>
+    </tr>`).join('')
+  :`<tr><td colspan="8" style="text-align:center;padding:36px;color:var(--txt3)">Sem registros</td></tr>`;
+
+  const sorted=[...maints].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+  document.getElementById('maTL').innerHTML=sorted.length?sorted.map((m,i)=>`
+    <div class="tli">
+      <div class="tlline">
+        <div class="tldot">🔧</div>
+        ${i<sorted.length-1?'<div class="tlcon"></div>':''}
+      </div>
+      <div class="tlc">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px">
+          <div class="tlt">${m.type} — ${vname(m.vehicle)}</div>
+          ${badge(m.status)}
+        </div>
+        <div class="tlm">${fd(m.date)} • ${m.shop||'—'} • ${R(m.cost)}</div>
+        ${m.parts?`<div style="font-size:11.5px;color:var(--txt2);margin-top:3px">${m.parts}</div>`:''}
+      </div>
+    </div>`).join('')
+  :'<div class="empty"><div class="empty-ico">🔧</div><div class="empty-s">Sem registros</div></div>';
+}
+
+/* ────────────────────────────────────────
+   FINES
+──────────────────────────────────────── */
+function renderFines(){
+  const pend=fines.filter(f=>f.status==='pendente').length;
+  document.getElementById('fiCount').textContent=fines.length+' registro(s) — '+pend+' pendente(s)';
+  document.getElementById('fiTable').innerHTML=fines.length?[...fines].reverse().map(f=>`
+    <tr>
+      <td>${fd(f.date)}</td><td>${vname(f.vehicle)}</td>
+      <td>${dname(f.driver)}</td>
+      <td style="max-width:160px;white-space:normal;font-size:11.5px">${f.type}</td>
+      <td><strong style="color:var(--err)">${R(f.val)}</strong></td>
+      <td><span class="badge b-warn">${f.pts} pts</span></td>
+      <td>${badge(f.status)}</td>
+      <td style="display:flex;gap:5px">
+        <button class="btn btn-out btn-xs" onclick="editFine('${f.id}')">✏️</button>
+        <button class="btn btn-err btn-xs" onclick="del('fines','${f.id}','multa')">🗑️</button>
+      </td>
+    </tr>`).join('')
+  :`<tr><td colspan="8" style="text-align:center;padding:36px;color:var(--txt3)">Sem registros</td></tr>`;
+}
+
+/* ────────────────────────────────────────
+   DOCUMENTS
+──────────────────────────────────────── */
+const docIcons={IPVA:'🏛️',Seguro:'🛡️',Licenciamento:'📋','CNH — Motorista':'🪪','Inspeção Veicular':'🔍',DPVAT:'📝',Tacógrafo:'⏱️',Outros:'📄'};
+function renderDocs(){
+  document.getElementById('docGrid').innerHTML=docs.length?docs.map(d=>{
+    const days=daysTo(d.exp);
+    const bc=days<0?'b-err':days<30?'b-err':days<90?'b-warn':'b-ok';
+    const lbl=days<0?'VENCIDO há '+Math.abs(days)+'d':days===0?'VENCE HOJE':days+' dias';
+    return`<div class="dcard">
+      <div class="dicon">${docIcons[d.type]||'📄'}</div>
+      <div class="dinfo">
+        <div class="dname">${d.type}</div>
+        <div class="dmeta">${d.ref||'—'}${d.num?' • Nº '+d.num:''}</div>
+        <span class="badge ${bc}" style="margin-top:6px;display:inline-flex">${lbl}</span>
+        ${d.val?`<div style="font-size:10.5px;color:var(--txt3);margin-top:4px">${R(d.val)}</div>`:''}
+      </div>
+      <div class="dacts">
+        <button class="btn btn-out btn-xs" onclick="editDoc('${d.id}')">✏️</button>
+        <button class="btn btn-err btn-xs" onclick="del('docs','${d.id}','${d.type}')">🗑️</button>
+      </div>
+    </div>`;}).join('')
+  :'<div class="empty" style="grid-column:1/-1"><div class="empty-ico">📄</div><div class="empty-t">Nenhum documento</div></div>';
+}
+
+/* ────────────────────────────────────────
+   ALERTS
+──────────────────────────────────────── */
+function buildAlertsList(){
+  const a=[];
+  docs.forEach(d=>{
+    const days=daysTo(d.exp);
+    if(days<0)a.push('Documento VENCIDO: '+d.type+' — '+d.ref);
+    else if(days<30)a.push('Vence em '+days+' dias: '+d.type+' — '+d.ref);
+  });
+  drivers.forEach(d=>{
+    const days=daysTo(d.exp);
+    if(days<0)a.push('CNH VENCIDA: '+d.name);
+    else if(days<60)a.push('CNH vence em '+days+' dias: '+d.name);
+  });
+  fines.filter(f=>f.status==='pendente').forEach(f=>a.push('Multa pendente: '+vname(f.vehicle)+' — '+R(f.val)));
+  return a;
+}
+function updateBadges(){
+  const a=buildAlertsList();
+  const pf=fines.filter(f=>f.status==='pendente').length;
+  const b=document.getElementById('fnBadge');
+  b.textContent=pf;b.style.display=pf?'inline':'none';
+  document.getElementById('ndot').style.display=a.length?'block':'none';
+}
+
+/* ────────────────────────────────────────
+   CHARTS
+──────────────────────────────────────── */
+let charts={};
+function renderCharts(){
+  const mn=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  const cm=new Date().getMonth();
+  const last6=Array.from({length:6},(_,i)=>mn[(cm-5+i+12)%12]);
+  const fc=new Array(6).fill(0),mc=new Array(6).fill(0),fl=new Array(6).fill(0);
+
+  fuelLogs.forEach(f=>{
+    if(!f.date)return;
+    const d=new Date(f.date+'T12:00:00');const diff=(cm-d.getMonth()+12)%12;
+    if(diff<6){fc[5-diff]+=+f.total||0;fl[5-diff]+=+f.liters||0}
+  });
+  maints.forEach(m=>{
+    if(!m.date)return;
+    const d=new Date(m.date+'T12:00:00');const diff=(cm-d.getMonth()+12)%12;
+    if(diff<6)mc[5-diff]+=+m.cost||0;
+  });
+
+  const base={responsive:true,maintainAspectRatio:true,
+    plugins:{legend:{labels:{color:'rgba(255,255,255,.55)',font:{family:"'Exo 2',sans-serif",size:10},padding:8}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:'rgba(255,255,255,.35)',font:{size:9}}},
+            y:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:'rgba(255,255,255,.35)',font:{size:9}}}}};
+
+  if(charts.c1)charts.c1.destroy();
+  const c1=document.getElementById('chCosts');
+  if(c1){charts.c1=new Chart(c1,{type:'bar',data:{labels:last6,datasets:[
+    {label:'Combustível',data:fc,backgroundColor:'rgba(0,80,255,.6)',borderColor:'#0055ff',borderWidth:1,borderRadius:5},
+    {label:'Manutenção',data:mc,backgroundColor:'rgba(0,200,255,.4)',borderColor:'#00c8ff',borderWidth:1,borderRadius:5}
+  ]},options:base})}
+
+  if(charts.c2)charts.c2.destroy();
+  const c2=document.getElementById('chFleet');
+  const av=vehicles.filter(v=>v.status==='ativo').length;
+  const mv=vehicles.filter(v=>v.status==='manutencao').length;
+  const iv2=vehicles.filter(v=>v.status==='inativo').length;
+  if(c2){charts.c2=new Chart(c2,{type:'doughnut',data:{
+    labels:['Ativos','Manutenção','Inativos'],
+    datasets:[{data:[av,mv,iv2],backgroundColor:['rgba(0,232,122,.7)','rgba(255,187,0,.7)','rgba(255,51,85,.7)'],
+      borderColor:['var(--ok)','var(--warn)','var(--err)'],borderWidth:2,hoverOffset:7}]
+  },options:{responsive:true,maintainAspectRatio:true,cutout:'65%',
+    plugins:{legend:{position:'bottom',labels:{color:'rgba(255,255,255,.55)',padding:10,font:{family:"'Exo 2',sans-serif",size:10}}}}}})}
+
+  if(charts.c3)charts.c3.destroy();
+  const c3=document.getElementById('chFuel');
+  if(c3){charts.c3=new Chart(c3,{type:'line',data:{labels:last6,
+    datasets:[{label:'Litros',data:fl,borderColor:'#00c8ff',backgroundColor:'rgba(0,200,255,.1)',
+      tension:.4,fill:true,pointBackgroundColor:'#00c8ff',pointRadius:4}]
+  },options:base})}
+}
+
+/* ────────────────────────────────────────
+   REPORTS
+──────────────────────────────────────── */
+function buildRptPreview(){
+  const tfc=fuelLogs.reduce((a,f)=>a+(+f.total||0),0);
+  const tmc=maints.reduce((a,m)=>a+(+m.cost||0),0);
+  const pf=fines.filter(f=>f.status==='pendente').reduce((a,f)=>a+(+f.val||0),0);
+  document.getElementById('rptPreview').innerHTML=`
+    <div class="ch-title" style="margin-bottom:14px">Pré-visualização do Relatório</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px">
+      ${[['🚗 Veículos',vehicles.length],['⛽ Combustível',R(tfc)],['🔧 Manutenção',R(tmc)],['⚠️ Multas Pend.',R(pf)]].map(([l,v])=>`
+        <div style="background:rgba(0,200,255,.06);border:1px solid var(--b2);border-radius:10px;padding:13px;text-align:center">
+          <div style="font-size:12px;color:var(--txt3);margin-bottom:5px">${l}</div>
+          <div style="font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;color:#fff">${v}</div>
+        </div>`).join('')}
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Placa</th><th>Modelo</th><th>Ano</th><th>KM</th><th>Status</th></tr></thead>
+        <tbody>${vehicles.map(v=>`<tr><td>${v.plate}</td><td>${v.brand} ${v.model}</td><td>${v.year||'—'}</td><td>${(v.km||0).toLocaleString('pt-BR')}</td><td>${badge(v.status)}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+function exportExcel(){
+  if(typeof XLSX==='undefined'){toast('XLSX não carregado','Verifique a conexão','err');return}
+  const wb=XLSX.utils.book_new();
+  const add=(name,data)=>{if(data.length){XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),name)}};
+  add('Veículos',vehicles.map(v=>({Placa:v.plate,Marca:v.brand,Modelo:v.model,Ano:v.year,RENAVAM:v.renavam,KM:v.km,Cor:v.color,Status:v.status})));
+  add('Motoristas',drivers.map(d=>({Nome:d.name,CPF:d.cpf,CNH:d.cnh,Categoria:d.cat,'Validade CNH':d.exp,Tel:d.phone,Status:d.status})));
+  add('Abastecimentos',fuelLogs.map(f=>({Data:f.date,Veiculo:vname(f.vehicle),Litros:f.liters,Total:f.total,KM:f.km,Tipo:f.type,Posto:f.station})));
+  add('Manutencoes',maints.map(m=>({Data:m.date,Veiculo:vname(m.vehicle),Tipo:m.type,Oficina:m.shop,Valor:m.cost,Status:m.status})));
+  add('Multas',fines.map(f=>({Data:f.date,Veiculo:vname(f.vehicle),Tipo:f.type,Valor:f.val,Pontos:f.pts,Status:f.status})));
+  add('Documentos',docs.map(d=>({Tipo:d.type,Referencia:d.ref,Numero:d.num,Vencimento:d.exp,Valor:d.val})));
+  XLSX.writeFile(wb,'Realtec_'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.xlsx');
+  toast('📊 Excel exportado!','Arquivo salvo','ok');
+}
+
+function exportPDF(){
+  toast('📄 Gerando PDF…','Aguarde','info');
+  try{
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+    const W=297,H=210;
+    doc.setFillColor(2,5,16);doc.rect(0,0,W,H,'F');
+    doc.setFillColor(0,28,70);doc.rect(0,0,W,22,'F');
+    doc.setTextColor(255,255,255);doc.setFontSize(18);doc.setFont('helvetica','bold');
+    doc.text('REALTEC ENGENHARIA',12,13);
+    doc.setFontSize(10);doc.setFont('helvetica','normal');doc.setTextColor(0,200,255);
+    doc.text('Fleet Control System — Relatório Executivo',12,19);
+    doc.setTextColor(140,180,210);doc.setFontSize(8);
+    doc.text('Gerado: '+new Date().toLocaleString('pt-BR'),240,12);
+
+    const stats=[[vehicles.length+'','Total Veículos'],[vehicles.filter(v=>v.status==='ativo').length+'','Ativos'],
+      [fines.filter(f=>f.status==='pendente').length+'','Multas Pend.'],
+      ['R$'+fuelLogs.reduce((a,f)=>a+(+f.total||0),0).toFixed(0),'Combustível']];
+    stats.forEach(([v,l],i)=>{
+      const x=12+i*65;const y=28;
+      doc.setFillColor(8,20,40);doc.roundedRect(x,y,60,14,2,2,'F');
+      doc.setDrawColor(0,200,255);doc.setLineWidth(.25);doc.roundedRect(x,y,60,14,2,2,'S');
+      doc.setTextColor(0,200,255);doc.setFontSize(7.5);doc.text(l,x+3,y+5.5);
+      doc.setTextColor(255,255,255);doc.setFontSize(11);doc.setFont('helvetica','bold');
+      doc.text(v,x+3,y+12);doc.setFont('helvetica','normal');
+    });
+
+    doc.setTextColor(0,200,255);doc.setFontSize(10);doc.setFont('helvetica','bold');
+    doc.text('FROTA DE VEÍCULOS',12,52);doc.setFont('helvetica','normal');
+    const cols=['Placa','Marca','Modelo','Ano','KM','Status'];
+    const rows=vehicles.map(v=>[v.plate,v.brand,v.model,String(v.year||'—'),(v.km||0).toLocaleString('pt-BR'),v.status.toUpperCase()]);
+    let y=57;const ws=[28,46,42,18,38,36];
+    doc.setFillColor(0,40,90);doc.rect(12,y,270,6,'F');
+    doc.setTextColor(255,255,255);doc.setFontSize(7.5);doc.setFont('helvetica','bold');
+    ws.reduce((x,w,i)=>{doc.text(cols[i],x+2,y+4.5);return x+w},12);y+=6;
+    doc.setFont('helvetica','normal');
+    rows.forEach((r,ri)=>{
+      doc.setFillColor(ri%2?8:12,ri%2?18:22,ri%2?36:42);
+      doc.rect(12,y,270,5.5,'F');
+      doc.setTextColor(210,230,255);doc.setFontSize(7.5);
+      ws.reduce((x,w,i)=>{doc.text(String(r[i]).slice(0,20),x+2,y+4);return x+w},12);
+      y+=5.5;if(y>190){doc.addPage();y=20}
+    });
+    doc.save('Realtec_Fleet_'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.pdf');
+    toast('📄 PDF gerado!','Arquivo salvo','ok');
+  }catch(e){toast('Erro ao gerar PDF',''+e.message,'err');console.error(e)}
+}
+
+function exportBackup(){
+  const data={vehicles,drivers,fuelLogs,maints,fines,docs,date:new Date().toISOString(),version:'2.1'};
+  const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='Realtec_Backup_'+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.json';
+  a.click();URL.revokeObjectURL(a.href);
+  toast('💾 Backup exportado!','','ok');
+}
+
+function restoreBackup(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const d=JSON.parse(ev.target.result);
+      if(d.vehicles)vehicles=d.vehicles;
+      if(d.drivers)drivers=d.drivers;
+      if(d.fuelLogs)fuelLogs=d.fuelLogs;
+      if(d.maints)maints=d.maints;
+      if(d.fines)fines=d.fines;
+      if(d.docs)docs=d.docs;
+      persist();refreshAll();
+      toast('♻️ Backup restaurado!','Dados importados','ok');
+    }catch{toast('Arquivo inválido','Verifique o JSON','err')}
+  };
+  r.readAsText(f);e.target.value='';
+}
+
+/* ────────────────────────────────────────
+   GLOBAL SEARCH (simple)
+──────────────────────────────────────── */
+function doSearch(q){
+  q=q.toLowerCase().trim();
+  if(!q)return;
+  const hits=vehicles.filter(v=>(v.plate+v.brand+v.model).toLowerCase().includes(q));
+  if(hits.length){navigate('vehicles');vcFilter='all';document.querySelectorAll('#vcChips .chip').forEach(c=>{c.classList.toggle('on',c.dataset.f==='all')});renderVehicles()}
+}
+
+/* ────────────────────────────────────────
+   SET DEFAULT DATES
+──────────────────────────────────────── */
+document.querySelectorAll('input[type=date]').forEach(el=>{if(!el.value&&!el.id.includes('exp')&&!el.id.includes('ndate'))el.value=today()});
+</script>
+</body>
+</html>
